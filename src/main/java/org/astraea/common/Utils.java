@@ -30,10 +30,8 @@ import java.util.HashMap;
 import java.util.Iterator;
 import java.util.LinkedList;
 import java.util.List;
-import java.util.Map;
 import java.util.NoSuchElementException;
 import java.util.Objects;
-import java.util.Set;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionStage;
 import java.util.concurrent.ExecutionException;
@@ -47,7 +45,6 @@ import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 import javax.management.AttributeNotFoundException;
 import javax.management.InstanceNotFoundException;
-import org.astraea.common.cost.CostFunction;
 
 public final class Utils {
 
@@ -222,35 +219,6 @@ public final class Utils {
     } catch (ClassNotFoundException e) {
       throw new IllegalArgumentException(e);
     }
-  }
-
-  public static <T extends CostFunction> Set<T> costFunctions(
-      Set<String> names, Class<T> baseClass, Configuration config) {
-    return costFunctions(
-            names.stream().collect(Collectors.toUnmodifiableMap(n -> n, ignored -> "1")),
-            baseClass,
-            config)
-        .keySet();
-  }
-
-  public static <T extends CostFunction> Map<T, Double> costFunctions(
-      Map<String, String> nameAndWeight, Class<T> baseClass, Configuration config) {
-    return nameAndWeight.entrySet().stream()
-        .collect(
-            Collectors.toUnmodifiableMap(
-                entry -> construct(entry.getKey(), baseClass, config),
-                entry -> {
-                  try {
-                    var weight = Double.parseDouble(entry.getValue());
-                    if (weight < 0.0)
-                      throw new IllegalArgumentException(
-                          "the weight of cost function should be bigger than zero");
-                    return weight;
-                  } catch (NumberFormatException e) {
-                    throw new IllegalArgumentException(
-                        "the weight of cost function must be positive number", e);
-                  }
-                }));
   }
 
   public static <T> T construct(Class<T> target, Configuration configuration) {

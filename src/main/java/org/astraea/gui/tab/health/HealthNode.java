@@ -136,9 +136,6 @@ public class HealthNode {
   }
 
   public static Node of(Context context) {
-    return Slide.of(
-            Side.TOP,
-            MapUtils.of("basic", healthNode(context), "balancer", BalancerNode.of(context)))
-        .node();
+    return Slide.of(Side.TOP, MapUtils.of("basic", healthNode(context))).node();
   }
 }
