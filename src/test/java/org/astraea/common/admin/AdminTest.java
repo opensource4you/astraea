@@ -38,7 +38,6 @@ import java.util.stream.Collectors;
 import java.util.stream.IntStream;
 import java.util.stream.Stream;
 import org.apache.kafka.common.config.TopicConfig;
-import org.apache.kafka.common.errors.GroupIdNotFoundException;
 import org.apache.kafka.common.errors.LogDirNotFoundException;
 import org.apache.kafka.common.errors.UnknownTopicOrPartitionException;
 import org.apache.kafka.common.internals.KafkaFutureImpl;
@@ -1736,12 +1735,9 @@ public class AdminTest {
   void testQueryNonexistentGroup() {
     var group = Utils.randomString();
     try (var admin = Admin.of(SERVICE.bootstrapServers())) {
-      // kafka 4 fails the request instead of returning a dead group
-      var exception =
-          Assertions.assertThrows(
-              CompletionException.class,
-              () -> admin.consumerGroups(Set.of(group)).toCompletableFuture().join());
-      Assertions.assertInstanceOf(GroupIdNotFoundException.class, exception.getCause());
+      // the nonexistent group gets skipped
+      Assertions.assertEquals(
+          0, admin.consumerGroups(Set.of(group)).toCompletableFuture().join().size());
     }
   }
 

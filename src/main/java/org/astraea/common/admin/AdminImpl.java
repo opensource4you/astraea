@@ -35,6 +35,7 @@ import java.util.stream.Collectors;
 import org.apache.kafka.clients.admin.AlterConfigOp;
 import org.apache.kafka.clients.admin.Config;
 import org.apache.kafka.clients.admin.ConfigEntry;
+import org.apache.kafka.clients.admin.ConsumerGroupDescription;
 import org.apache.kafka.clients.admin.FeatureUpdate;
 import org.apache.kafka.clients.admin.GroupListing;
 import org.apache.kafka.clients.admin.ListConsumerGroupOffsetsSpec;
@@ -51,11 +52,13 @@ import org.apache.kafka.clients.admin.RecordsToDelete;
 import org.apache.kafka.clients.admin.RemoveMembersFromConsumerGroupOptions;
 import org.apache.kafka.clients.admin.TransactionListing;
 import org.apache.kafka.clients.admin.UpdateFeaturesOptions;
+import org.apache.kafka.clients.consumer.OffsetAndMetadata;
 import org.apache.kafka.common.ElectionType;
 import org.apache.kafka.common.Node;
 import org.apache.kafka.common.Uuid;
 import org.apache.kafka.common.config.ConfigResource;
 import org.apache.kafka.common.errors.ElectionNotNeededException;
+import org.apache.kafka.common.errors.GroupIdNotFoundException;
 import org.apache.kafka.common.errors.ReplicaNotAvailableException;
 import org.apache.kafka.common.errors.UnsupportedVersionException;
 import org.apache.kafka.common.quota.ClientQuotaAlteration;
@@ -682,48 +685,66 @@ class AdminImpl implements Admin {
   @Override
   public CompletionStage<List<ConsumerGroup>> consumerGroups(Set<String> consumerGroupIds) {
     if (consumerGroupIds.isEmpty()) return CompletableFuture.completedFuture(List.of());
-    return FutureUtils.combine(
-        to(admin(false).describeConsumerGroups(consumerGroupIds).all()),
-        kafkaAdmin
-            .listConsumerGroupOffsets(
-                consumerGroupIds.stream()
-                    .collect(
-                        Collectors.toMap(
-                            Function.identity(), __ -> new ListConsumerGroupOffsetsSpec())))
-            .all()
-            .toCompletionStage(),
-        (consumerGroupDescriptions, consumerGroupMetadata) ->
+    var descriptions = admin(false).describeConsumerGroups(consumerGroupIds).describedGroups();
+    var offsets =
+        kafkaAdmin.listConsumerGroupOffsets(
+            consumerGroupIds.stream()
+                .collect(
+                    Collectors.toMap(
+                        Function.identity(), __ -> new ListConsumerGroupOffsetsSpec())));
+    return FutureUtils.sequence(
             consumerGroupIds.stream()
                 .map(
                     groupId ->
-                        new ConsumerGroup(
+                        FutureUtils.combine(
+                                to(descriptions.get(groupId)),
+                                to(offsets.partitionsToOffsetAndMetadata(groupId)),
+                                (description, metadata) ->
+                                    Optional.of(consumerGroup(groupId, description, metadata)))
+                            // the group may be deleted after listing, so it gets skipped
+                            .exceptionally(
+                                exceptionHandler(
+                                    GroupIdNotFoundException.class,
+                                    Optional.<ConsumerGroup>empty()))
+                            .toCompletableFuture())
+                .toList())
+        .thenApply(
+            groups ->
+                groups.stream()
+                    .flatMap(Optional::stream)
+                    .sorted(Comparator.comparing(ConsumerGroup::groupId))
+                    .collect(Collectors.toList()));
+  }
+
+  private static ConsumerGroup consumerGroup(
+      String groupId,
+      ConsumerGroupDescription description,
+      Map<org.apache.kafka.common.TopicPartition, OffsetAndMetadata> metadata) {
+    return new ConsumerGroup(
+        groupId,
+        description.partitionAssignor(),
+        description.groupState().name(),
+        description.type().toString(),
+        description.coordinator().id(),
+        metadata.entrySet().stream()
+            .filter(e -> e.getValue() != null)
+            .collect(
+                Collectors.toUnmodifiableMap(
+                    tp -> TopicPartition.from(tp.getKey()), offset -> offset.getValue().offset())),
+        description.members().stream()
+            .collect(
+                Collectors.toUnmodifiableMap(
+                    member ->
+                        new ConsumerMember(
                             groupId,
-                            consumerGroupDescriptions.get(groupId).partitionAssignor(),
-                            consumerGroupDescriptions.get(groupId).groupState().name(),
-                            consumerGroupDescriptions.get(groupId).type().toString(),
-                            consumerGroupDescriptions.get(groupId).coordinator().id(),
-                            consumerGroupMetadata.get(groupId).entrySet().stream()
-                                .filter(e -> e.getValue() != null)
-                                .collect(
-                                    Collectors.toUnmodifiableMap(
-                                        tp -> TopicPartition.from(tp.getKey()),
-                                        offset -> offset.getValue().offset())),
-                            consumerGroupDescriptions.get(groupId).members().stream()
-                                .collect(
-                                    Collectors.toUnmodifiableMap(
-                                        member ->
-                                            new ConsumerMember(
-                                                groupId,
-                                                member.consumerId(),
-                                                member.groupInstanceId(),
-                                                member.clientId(),
-                                                member.host()),
-                                        member ->
-                                            member.assignment().topicPartitions().stream()
-                                                .map(TopicPartition::from)
-                                                .collect(Collectors.toSet())))))
-                .sorted(Comparator.comparing(ConsumerGroup::groupId))
-                .collect(Collectors.toList()));
+                            member.consumerId(),
+                            member.groupInstanceId(),
+                            member.clientId(),
+                            member.host()),
+                    member ->
+                        member.assignment().topicPartitions().stream()
+                            .map(TopicPartition::from)
+                            .collect(Collectors.toSet()))));
   }
 
   @Override
