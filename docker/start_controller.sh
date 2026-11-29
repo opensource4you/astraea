@@ -22,17 +22,13 @@ declare -r ACCOUNT=${ACCOUNT:-opensource4you}
 declare -r KAFKA_ACCOUNT=${KAFKA_ACCOUNT:-apache}
 declare -r KAFKA_VERSION=${KAFKA_REVISION:-${KAFKA_VERSION:-4.2.0}}
 declare -r DOCKERFILE=$DOCKER_FOLDER/controller.dockerfile
-declare -r EXPORTER_VERSION="0.16.1"
 declare -r CLUSTER_ID=${CLUSTER_ID:-"$(randomString)"}
-declare -r EXPORTER_PORT=${EXPORTER_PORT:-"$(getRandomPort)"}
 declare -r NODE_ID=${NODE_ID:-"$(getRandomPort)"}
 declare -r VOTERS=${VOTERS:-""}
 declare -r CONTROLLER_PORT=${CONTROLLER_PORT:-"$(generateControllerPort)"}
 declare -r CONTAINER_NAME="controller-$NODE_ID"
 declare -r BOOTSTRAP_HOST=${BOOTSTRAP_HOST:-""}
 declare -r CONTROLLER_JMX_PORT="${CONTROLLER_JMX_PORT:-"$(getRandomPort)"}"
-declare -r JMX_CONFIG_FILE="${JMX_CONFIG_FILE}"
-declare -r JMX_CONFIG_FILE_IN_CONTAINER_PATH="/opt/jmx_exporter/jmx_exporter_config.yml"
 declare -r JMX_OPTS="-Dcom.sun.management.jmxremote \
   -Dcom.sun.management.jmxremote.authenticate=false \
   -Dcom.sun.management.jmxremote.ssl=false \
@@ -66,12 +62,6 @@ function generateDockerfileBySource() {
   echo "# this dockerfile is generated dynamically
 FROM ghcr.io/opensource4you/astraea/deps AS build
 
-# download jmx exporter
-RUN mkdir /opt/jmx_exporter
-WORKDIR /opt/jmx_exporter
-RUN wget https://raw.githubusercontent.com/prometheus/jmx_exporter/master/examples/kafka-2_0_0.yml --output-document=$JMX_CONFIG_FILE_IN_CONTAINER_PATH
-RUN wget https://REPO1.maven.org/maven2/io/prometheus/jmx/jmx_prometheus_javaagent/${EXPORTER_VERSION}/jmx_prometheus_javaagent-${EXPORTER_VERSION}.jar
-
 # build kafka from source code
 RUN git clone --depth=1 ${kafka_repo} /tmp/kafka
 WORKDIR /tmp/kafka
@@ -84,7 +74,6 @@ RUN tar -zxvf \$(find ./core/build/distributions/ -maxdepth 1 -type f \( -iname 
 FROM docker.io/azul/zulu-openjdk:25-jre
 
 # copy kafka
-COPY --from=build /opt/jmx_exporter /opt/jmx_exporter
 COPY --from=build /opt/kafka /opt/kafka
 
 # add user
@@ -114,12 +103,6 @@ FROM ubuntu:24.04 AS build
 # install tools
 RUN apt-get update && apt-get install -y wget
 
-# download jmx exporter
-RUN mkdir /opt/jmx_exporter
-WORKDIR /opt/jmx_exporter
-RUN wget https://raw.githubusercontent.com/prometheus/jmx_exporter/master/examples/kafka-2_0_0.yml --output-document=$JMX_CONFIG_FILE_IN_CONTAINER_PATH
-RUN wget https://REPO1.maven.org/maven2/io/prometheus/jmx/jmx_prometheus_javaagent/${EXPORTER_VERSION}/jmx_prometheus_javaagent-${EXPORTER_VERSION}.jar
-
 # download kafka
 WORKDIR /tmp
 RUN wget $kafka_url
@@ -129,7 +112,6 @@ RUN tar -zxvf kafka_2.13-${version}.tgz -C /opt/kafka --strip-components=1
 FROM docker.io/azul/zulu-openjdk:25-jre
 
 # copy kafka
-COPY --from=build /opt/jmx_exporter /opt/jmx_exporter
 COPY --from=build /opt/kafka /opt/kafka
 
 # add user
@@ -151,14 +133,6 @@ function generateDockerfile() {
   else
     generateDockerfileByVersion
   fi
-}
-
-function generateJmxConfigMountCommand() {
-    if [[ "$JMX_CONFIG_FILE" != "" ]]; then
-        echo "-v $JMX_CONFIG_FILE:$JMX_CONFIG_FILE_IN_CONTAINER_PATH:Z"
-    else
-        echo ""
-    fi
 }
 
 function setPropertyIfEmpty() {
@@ -246,14 +220,11 @@ ${CONTAINER_ENGINE} run -d --init \
   --name $CONTAINER_NAME \
   -e KAFKA_HEAP_OPTS="$HEAP_OPTS" \
   -e KAFKA_JMX_OPTS="$JMX_OPTS" \
-  -e KAFKA_OPTS="-javaagent:/opt/jmx_exporter/jmx_prometheus_javaagent-${EXPORTER_VERSION}.jar=$EXPORTER_PORT:$JMX_CONFIG_FILE_IN_CONTAINER_PATH" \
   -v $CONTROLLER_PROPERTIES:/tmp/controller.properties:ro,Z \
-  $(generateJmxConfigMountCommand) \
   $metaMountCommand \
   -h $CONTAINER_NAME \
   -p $CONTROLLER_PORT:$CONTROLLER_PORT \
   -p $CONTROLLER_JMX_PORT:$CONTROLLER_JMX_PORT \
-  -p $EXPORTER_PORT:$EXPORTER_PORT \
   "$IMAGE_NAME" sh -c "$command"
 
 if [ "$(echo $?)" -eq 0 ]; then
@@ -262,7 +233,6 @@ if [ "$(echo $?)" -eq 0 ]; then
   echo "node.id=$NODE_ID"
   echo "controller address: ${ADDRESS}:$CONTROLLER_PORT"
   echo "jmx address: ${ADDRESS}:$CONTROLLER_JMX_PORT"
-  echo "exporter address: ${ADDRESS}:$EXPORTER_PORT"
   echo "================================================="
   echo "run CLUSTER_ID=$CLUSTER_ID $DOCKER_FOLDER/start_controller.sh controller.quorum.bootstrap.servers=${ADDRESS}:$CONTROLLER_PORT to join observer"
   echo "run CLUSTER_ID=$CLUSTER_ID $DOCKER_FOLDER/start_broker.sh controller.quorum.bootstrap.servers=${ADDRESS}:$CONTROLLER_PORT to join broker"

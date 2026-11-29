@@ -23,8 +23,6 @@ declare -r KAFKA_ACCOUNT=${KAFKA_ACCOUNT:-apache}
 declare -r KAFKA_VERSION=${KAFKA_REVISION:-${KAFKA_VERSION:-4.2.0}}
 declare -r DOCKERFILE=$DOCKER_FOLDER/broker.dockerfile
 declare -r DATA_FOLDER_IN_CONTAINER_PREFIX="/tmp/log-folder"
-declare -r EXPORTER_VERSION="0.16.1"
-declare -r EXPORTER_PORT=${EXPORTER_PORT:-"$(getRandomPort)"}
 declare -r NODE_ID=${NODE_ID:-"$(getRandomPort)"}
 declare -r BROKER_PORT=${BROKER_PORT:-"$(getRandomPort)"}
 declare -r CONTAINER_NAME="broker-$NODE_ID"
@@ -33,8 +31,6 @@ declare -r ADMIN_NAME="admin"
 declare -r ADMIN_PASSWORD="admin-secret"
 declare -r USER_NAME="user"
 declare -r USER_PASSWORD="user-secret"
-declare -r JMX_CONFIG_FILE="${JMX_CONFIG_FILE}"
-declare -r JMX_CONFIG_FILE_IN_CONTAINER_PATH="/opt/jmx_exporter/jmx_exporter_config.yml"
 declare -r JMX_OPTS="-Dcom.sun.management.jmxremote \
   -Dcom.sun.management.jmxremote.authenticate=false \
   -Dcom.sun.management.jmxremote.ssl=false \
@@ -52,9 +48,7 @@ declare -r METADATA_VERSION=${METADATA_VERSION:-""}
 
 function showHelp() {
   echo "Usage: [ENV] start_broker.sh [ ARGUMENTS ]"
-  echo "Required Argument (zk mode): "
-  echo "    zookeeper.connect=node:22222              set zookeeper connection"
-  echo "Required Argument (kraft mode): "
+  echo "Required Argument: "
   echo "    controller.quorum.bootstrap.servers=12310@node:14335 set controller connection"
   echo "Optional Arguments: "
   echo "    num.io.threads=10                        set broker I/O threads"
@@ -76,12 +70,6 @@ function generateDockerfileBySource() {
   echo "# this dockerfile is generated dynamically
 FROM ghcr.io/opensource4you/astraea/deps AS build
 
-# download jmx exporter
-RUN mkdir /opt/jmx_exporter
-WORKDIR /opt/jmx_exporter
-RUN wget https://raw.githubusercontent.com/prometheus/jmx_exporter/master/examples/kafka-2_0_0.yml --output-document=$JMX_CONFIG_FILE_IN_CONTAINER_PATH
-RUN wget https://REPO1.maven.org/maven2/io/prometheus/jmx/jmx_prometheus_javaagent/${EXPORTER_VERSION}/jmx_prometheus_javaagent-${EXPORTER_VERSION}.jar
-
 # build kafka from source code
 RUN git clone --depth=1 ${kafka_repo} /tmp/kafka
 WORKDIR /tmp/kafka
@@ -94,7 +82,6 @@ RUN tar -zxvf \$(find ./core/build/distributions/ -maxdepth 1 -type f \( -iname 
 FROM docker.io/azul/zulu-openjdk:25-jre
 
 # copy kafka
-COPY --from=build /opt/jmx_exporter /opt/jmx_exporter
 COPY --from=build /opt/kafka /opt/kafka
 
 # add user
@@ -124,12 +111,6 @@ FROM ubuntu:24.04 AS build
 # install tools
 RUN apt-get update && apt-get install -y wget
 
-# download jmx exporter
-RUN mkdir /opt/jmx_exporter
-WORKDIR /opt/jmx_exporter
-RUN wget https://raw.githubusercontent.com/prometheus/jmx_exporter/master/examples/kafka-2_0_0.yml --output-document=$JMX_CONFIG_FILE_IN_CONTAINER_PATH
-RUN wget https://REPO1.maven.org/maven2/io/prometheus/jmx/jmx_prometheus_javaagent/${EXPORTER_VERSION}/jmx_prometheus_javaagent-${EXPORTER_VERSION}.jar
-
 # download kafka
 WORKDIR /tmp
 RUN wget $kafka_url
@@ -139,7 +120,6 @@ RUN tar -zxvf kafka_2.13-${version}.tgz -C /opt/kafka --strip-components=1
 FROM docker.io/azul/zulu-openjdk:25-jre
 
 # copy kafka
-COPY --from=build /opt/jmx_exporter /opt/jmx_exporter
 COPY --from=build /opt/kafka /opt/kafka
 
 # add user
@@ -205,14 +185,6 @@ function setLogDirs() {
   echo $logConfigs >>"$BROKER_PROPERTIES"
 }
 
-function generateJmxConfigMountCommand() {
-    if [[ "$JMX_CONFIG_FILE" != "" ]]; then
-        echo "-v $JMX_CONFIG_FILE:$JMX_CONFIG_FILE_IN_CONTAINER_PATH:ro,Z"
-    else
-        echo ""
-    fi
-}
-
 function generateDataFolderMountCommand() {
   local mount=""
   if [[ -n "$DATA_FOLDERS" ]]; then
@@ -270,7 +242,6 @@ fi
 checkNetwork
 
 quorum="unknown"
-migration="false"
 while [[ $# -gt 0 ]]; do
   if [[ "$1" == "help" ]]; then
     showHelp
@@ -280,17 +251,11 @@ while [[ $# -gt 0 ]]; do
   if [[ "$1" == "controller.quorum.bootstrap.servers"* ]]; then
     quorum="kraft"
   fi
-  if [[ "$1" == "zookeeper.connect"* ]]; then
-    quorum="zookeeper"
-  fi
-  if [[ "$1" == "zookeeper.metadata.migration.enable=true"* ]]; then
-    migration="true"
-  fi
   shift
 done
 
 if [[ "$quorum" == "unknown" ]]; then
-  echo "please define either zookeeper.connect or controller.quorum.bootstrap.servers"
+  echo "please define controller.quorum.bootstrap.servers"
   exit 2
 fi
 
@@ -312,42 +277,28 @@ setPropertyIfEmpty "transaction.state.log.min.isr" "1"
 setPropertyIfEmpty "min.insync.replicas" "1"
 setLogDirs
 
-command="./bin/kafka-server-start.sh /tmp/broker.properties"
-if [[ "$quorum" == "kraft" ]]; then
-  if [[ "$migration" == "false" ]]; then
-
-      release_version=""
-      if [[ -n "$METADATA_VERSION" ]]; then
-        release_version="--release-version $METADATA_VERSION"
-      fi
-
-      if [[ -z "$CLUSTER_ID" ]]; then
-        echo "please set CLUSTER_ID for krafe mode"
-        exit 2
-      fi
-      setPropertyIfEmpty "node.id" "$NODE_ID"
-      setPropertyIfEmpty "process.roles" "broker"
-      setPropertyIfEmpty "controller.listener.names" "CONTROLLER"
-      command="./bin/kafka-storage.sh format -t $CLUSTER_ID $release_version -c /tmp/broker.properties --ignore-formatted && ./bin/kafka-server-start.sh /tmp/broker.properties"
-  else
-      setPropertyIfEmpty "broker.id" "$NODE_ID"
-      setPropertyIfEmpty "broker.id.generation.enable" "false"
-      setPropertyIfEmpty "listener.security.protocol.map" "PLAINTEXT:PLAINTEXT,CONTROLLER:PLAINTEXT"
-      setPropertyIfEmpty "controller.listener.names" "CONTROLLER"
-  fi
+release_version=""
+if [[ -n "$METADATA_VERSION" ]]; then
+  release_version="--release-version $METADATA_VERSION"
 fi
+
+if [[ -z "$CLUSTER_ID" ]]; then
+  echo "please set CLUSTER_ID for krafe mode"
+  exit 2
+fi
+setPropertyIfEmpty "node.id" "$NODE_ID"
+setPropertyIfEmpty "process.roles" "broker"
+setPropertyIfEmpty "controller.listener.names" "CONTROLLER"
+command="./bin/kafka-storage.sh format -t $CLUSTER_ID $release_version -c /tmp/broker.properties --ignore-formatted && ./bin/kafka-server-start.sh /tmp/broker.properties"
 
 ${CONTAINER_ENGINE} run -d --init \
   --name $CONTAINER_NAME \
   -e KAFKA_HEAP_OPTS="$HEAP_OPTS" \
   -e KAFKA_JMX_OPTS="$JMX_OPTS" \
-  -e KAFKA_OPTS="-javaagent:/opt/jmx_exporter/jmx_prometheus_javaagent-${EXPORTER_VERSION}.jar=$EXPORTER_PORT:$JMX_CONFIG_FILE_IN_CONTAINER_PATH" \
   -v $BROKER_PROPERTIES:/tmp/broker.properties:ro,Z \
-  $(generateJmxConfigMountCommand) \
   $(generateDataFolderMountCommand) \
   -p $BROKER_PORT:9092 \
   -p $BROKER_JMX_PORT:$BROKER_JMX_PORT \
-  -p $EXPORTER_PORT:$EXPORTER_PORT \
   "$IMAGE_NAME" sh -c "$command"
 
 if [ "$(echo $?)" -eq 0 ]; then
@@ -356,7 +307,6 @@ if [ "$(echo $?)" -eq 0 ]; then
   echo "node.id=$NODE_ID"
   echo "broker address: ${ADDRESS}:$BROKER_PORT"
   echo "jmx address: ${ADDRESS}:$BROKER_JMX_PORT"
-  echo "exporter address: ${ADDRESS}:$EXPORTER_PORT"
   if [[ "$SASL" == "true" ]]; then
     user_jaas_file=/tmp/user-jaas-${BROKER_PORT}.conf
     echo "

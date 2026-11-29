@@ -15,7 +15,6 @@ controller.dockerfile
 broker.dockerfile
 deps.dockerfile
 worker.dockerfile
-kafka.dockerfile
 # we don't put binary file to git repo
 gradle-wrapper.jar
 VersionUtils.java
