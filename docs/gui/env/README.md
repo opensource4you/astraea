@@ -1,15 +1,18 @@
 ### 準備環境和下載 Astraea GUI
 
-1. (如果環境已可運行`JavaFX`則跳過此步驟) 下載 [Azul JRE FX 21](https://www.azul.com/downloads/?version=java-21-lts&os=windows&architecture=x86-64-bit&package=jre-fx)
+1. 安裝 Java 17 或以上的版本
 
-![download_jre](download_jre.png)
+2. 到 [snapshot release](https://github.com/opensource4you/astraea/releases/tag/snapshot) 下載對應平台的 `Astraea GUI` 可執行檔。
+   該檔案由 `main` 分支的最新程式碼自動建構，並且已經內含該平台的 `JavaFX`
 
-2. 下載 `Astraea GUI` 可執行檔，進到[Astraea GUI 可執行檔頁面](https://github.com/opensource4you/astraea/packages/1725262)後搜尋結尾為`-all.jar`的檔案
-
-![download_gui](download_gui.png)
+| 平台                    | 檔案                        |
+|-----------------------|---------------------------|
+| Linux (x86-64)        | `astraea-gui-linux.jar`   |
+| macOS (Apple Silicon) | `astraea-gui-mac.jar`     |
+| Windows (x86-64)      | `astraea-gui-windows.jar` |
 
 3. 運行 `Astraea GUI`
 
 ```shell
-{JRE_HOME}/bin/java -jar astraea-gui-0.3.0-20240315.011806-4-all.jar
+java -jar astraea-gui-linux.jar
 ```
