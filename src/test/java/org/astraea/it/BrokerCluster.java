@@ -16,6 +16,9 @@
  */
 package org.astraea.it;
 
+import java.io.File;
+import java.io.IOException;
+import java.io.UncheckedIOException;
 import java.nio.file.Path;
 import java.util.HashMap;
 import java.util.Map;
@@ -28,28 +31,37 @@ import java.util.stream.IntStream;
 import kafka.server.KafkaConfig;
 import kafka.server.KafkaRaftServer;
 import kafka.server.Server;
+import org.apache.kafka.common.DirectoryId;
 import org.apache.kafka.common.Uuid;
 import org.apache.kafka.common.utils.Time;
+import org.apache.kafka.metadata.properties.MetaProperties;
+import org.apache.kafka.metadata.properties.MetaPropertiesEnsemble;
+import org.apache.kafka.metadata.properties.MetaPropertiesVersion;
+import org.apache.kafka.metadata.properties.PropertiesUtils;
 
 public interface BrokerCluster extends AutoCloseable {
 
   private static CompletableFuture<Map.Entry<Integer, Server>> server(
       Map<String, String> configs, Set<String> folders, String clusterId, int nodeId) {
 
-    // TODO: fix it ..
-    //    StorageTool.formatCommand(
-    //        new PrintStream(new ByteArrayOutputStream()),
-    //        scala.collection.JavaConverters.collectionAsScalaIterableConverter(folders)
-    //            .asScala()
-    //            .toSeq(),
-    //        new MetaProperties.Builder()
-    //            .setVersion(MetaPropertiesVersion.V1)
-    //            .setClusterId(clusterId)
-    //            .setNodeId(nodeId)
-    //            .setDirectoryId(DirectoryId.random())
-    //            .build(),
-    //        MetadataVersion.latestProduction(),
-    //        true);
+    // format the folders, otherwise the server fails to start due to the missing meta.properties
+    folders.forEach(
+        folder -> {
+          try {
+            PropertiesUtils.writePropertiesFile(
+                new MetaProperties.Builder()
+                    .setVersion(MetaPropertiesVersion.V1)
+                    .setClusterId(clusterId)
+                    .setNodeId(nodeId)
+                    .setDirectoryId(DirectoryId.random())
+                    .build()
+                    .toProperties(),
+                new File(folder, MetaPropertiesEnsemble.META_PROPERTIES_NAME).getAbsolutePath(),
+                false);
+          } catch (IOException e) {
+            throw new UncheckedIOException(e);
+          }
+        });
 
     return CompletableFuture.supplyAsync(
         () -> {
