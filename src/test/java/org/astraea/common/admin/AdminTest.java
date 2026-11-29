@@ -38,6 +38,7 @@ import java.util.stream.Collectors;
 import java.util.stream.IntStream;
 import java.util.stream.Stream;
 import org.apache.kafka.common.config.TopicConfig;
+import org.apache.kafka.common.errors.GroupIdNotFoundException;
 import org.apache.kafka.common.errors.LogDirNotFoundException;
 import org.apache.kafka.common.errors.UnknownTopicOrPartitionException;
 import org.apache.kafka.common.internals.KafkaFutureImpl;
@@ -963,8 +964,8 @@ public class AdminTest {
               .bootstrapServers(SERVICE.bootstrapServers())
               .config(ConsumerConfigs.GROUP_ID_CONFIG, consumerGroup)
               .build()) {
-        // wait for syncing topic creation
-        Utils.sleep(Duration.ofSeconds(5));
+        // the group is created when the consumer joins it
+        c1.poll(Duration.ofSeconds(5));
         var consumerGroupMap =
             admin.consumerGroups(Set.of(consumerGroup)).toCompletableFuture().join();
         Assertions.assertEquals(1, consumerGroupMap.size());
@@ -976,6 +977,7 @@ public class AdminTest {
                 .bootstrapServers(SERVICE.bootstrapServers())
                 .config(ConsumerConfigs.GROUP_ID_CONFIG, "abc")
                 .build()) {
+          c2.poll(Duration.ofSeconds(5));
           var count =
               admin.consumerGroupIds().toCompletableFuture().join().stream()
                   .mapToInt(
@@ -1734,10 +1736,12 @@ public class AdminTest {
   void testQueryNonexistentGroup() {
     var group = Utils.randomString();
     try (var admin = Admin.of(SERVICE.bootstrapServers())) {
-      var groups = admin.consumerGroups(Set.of(group)).toCompletableFuture().join();
-      Assertions.assertEquals(1, groups.size());
-      Assertions.assertEquals(0, groups.get(0).assignment().size());
-      Assertions.assertEquals(0, groups.get(0).consumeProgress().size());
+      // kafka 4 fails the request instead of returning a dead group
+      var exception =
+          Assertions.assertThrows(
+              CompletionException.class,
+              () -> admin.consumerGroups(Set.of(group)).toCompletableFuture().join());
+      Assertions.assertInstanceOf(GroupIdNotFoundException.class, exception.getCause());
     }
   }
 
@@ -2100,6 +2104,8 @@ public class AdminTest {
       var sets =
           broker.config().raw().entrySet().stream()
               .filter(entry -> NodeConfigs.DYNAMICAL_CONFIGS.contains(entry.getKey()))
+              // the security configs can be updated only with the listener prefix
+              .filter(entry -> !entry.getKey().startsWith("ssl."))
               .collect(Collectors.toMap(Map.Entry::getKey, Map.Entry::getValue));
       admin.setBrokerConfigs(Map.of(broker.id(), sets)).toCompletableFuture().join();
     }

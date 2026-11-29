@@ -94,8 +94,6 @@ public class ConnectorMetricsTest {
           Assertions.assertDoesNotThrow(m::ioWaitRatio);
           Assertions.assertDoesNotThrow(m::ioWaitTimeNsAvg);
           Assertions.assertDoesNotThrow(m::ioWaitTimeNsTotal);
-          Assertions.assertDoesNotThrow(m::ioWaitTimeTotal);
-          Assertions.assertDoesNotThrow(m::ioTimeTotal);
           Assertions.assertDoesNotThrow(m::networkIoRate);
           Assertions.assertDoesNotThrow(m::networkIoTotal);
           Assertions.assertDoesNotThrow(m::outgoingByteRate);

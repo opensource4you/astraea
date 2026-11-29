@@ -94,14 +94,6 @@ public interface HasSelectorMetrics extends HasBeanObject {
     return (double) beanObject().attributes().get("io-wait-time-ns-total");
   }
 
-  default double ioWaitTimeTotal() {
-    return (double) beanObject().attributes().get("io-waittime-total");
-  }
-
-  default double ioTimeTotal() {
-    return (double) beanObject().attributes().get("iotime-total");
-  }
-
   default double networkIoRate() {
     return (double) beanObject().attributes().get("network-io-rate");
   }

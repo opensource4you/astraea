@@ -17,6 +17,7 @@
 package org.astraea.gui.tab;
 
 import java.time.Duration;
+import java.util.List;
 import java.util.Set;
 import org.astraea.common.Utils;
 import org.astraea.common.admin.Admin;
@@ -65,12 +66,15 @@ public class ClientNodeTest {
       var result = ClientNode.consumerResult(cgs, ps);
       Assertions.assertEquals(1, result.size(), "result: " + result);
       Assertions.assertEquals(group, result.get(0).get("group"));
-      Assertions.assertNotNull(result.get(0).get("assignor"));
-      Assertions.assertNotNull(result.get(0).get("state"));
+      Assertions.assertEquals(topic, result.get(0).get("topic"));
+
+      var groupResult = ClientNode.groupResult(cgs, List.of());
+      Assertions.assertEquals(1, groupResult.size(), "result: " + groupResult);
+      Assertions.assertNotNull(groupResult.get(0).get("assignor"));
+      Assertions.assertNotNull(groupResult.get(0).get("state"));
       Assertions.assertEquals(
           SERVICE.dataFolders().entrySet().iterator().next().getKey(),
-          result.get(0).get("coordinator"));
-      Assertions.assertEquals(topic, result.get(0).get("topic"));
+          groupResult.get(0).get("coordinator"));
     }
   }
 }
