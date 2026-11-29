@@ -27,6 +27,7 @@ import org.astraea.common.admin.Admin;
 import org.astraea.common.admin.Broker;
 import org.astraea.common.connector.ConnectorClient;
 import org.astraea.common.metrics.JndiClient;
+import org.astraea.it.BrokerCluster;
 
 public class Context {
   private final AtomicReference<Admin> adminReference = new AtomicReference<>();
@@ -39,10 +40,29 @@ public class Context {
 
   private volatile Clients<String> workerClients;
 
+  private BrokerCluster localCluster;
+
   public Context() {}
 
   public Context(Admin admin) {
     adminReference.set(admin);
+  }
+
+  /**
+   * start the local cluster if it is not running.
+   *
+   * @return the bootstrap servers of local cluster
+   */
+  public synchronized String localCluster() {
+    if (localCluster == null) localCluster = BrokerCluster.of(1, Map.of());
+    return localCluster.bootstrapServers();
+  }
+
+  public synchronized void close() {
+    var admin = adminReference.getAndSet(null);
+    if (admin != null) admin.close();
+    if (localCluster != null) localCluster.close();
+    localCluster = null;
   }
 
   public void stage(Stage stage) {

@@ -219,9 +219,43 @@ public class ClusterNode {
     return PaneBuilder.of().firstPart(firstPart).build();
   }
 
+  private static Node localNode(Context context) {
+    var firstPart =
+        FirstPart.builder()
+            .clickName("START")
+            .tableRefresher(
+                (argument, logger) ->
+                    // starting the cluster is slow, so it must not run on the UI thread
+                    CompletableFuture.supplyAsync(context::localCluster)
+                        .thenCompose(
+                            bootstrapServers -> {
+                              var newAdmin = Admin.of(bootstrapServers);
+                              return newAdmin
+                                  .brokers()
+                                  .thenApply(
+                                      brokers -> {
+                                        context.replace(newAdmin);
+                                        logger.log(
+                                            "the local cluster is running on "
+                                                + bootstrapServers
+                                                + ", and the GUI is connected to it");
+                                        return List.<Map<String, Object>>of();
+                                      });
+                            }))
+            .build();
+    return PaneBuilder.of().firstPart(firstPart).build();
+  }
+
   public static Node of(Context context) {
     return Slide.of(
-            Side.TOP, MapUtils.of("setting", settingNode(context), "configs", configNode(context)))
+            Side.TOP,
+            MapUtils.of(
+                "setting",
+                settingNode(context),
+                "local",
+                localNode(context),
+                "configs",
+                configNode(context)))
         .node();
   }
 }

@@ -115,7 +115,7 @@ public interface BrokerCluster extends AutoCloseable {
                     "controller.quorum.voters",
                     voters,
                     "listeners",
-                    "CONTROLLER://:" + controllerPort,
+                    "CONTROLLER://localhost:" + controllerPort,
                     "controller.listener.names",
                     "CONTROLLER",
                     "listener.security.protocol.map",
@@ -138,7 +138,7 @@ public interface BrokerCluster extends AutoCloseable {
                   configs.put("process.roles", "broker");
                   configs.put("node.id", String.valueOf(entry.getKey()));
                   configs.put("controller.quorum.voters", voters);
-                  configs.put("listeners", "PLAINTEXT://:" + entry.getValue());
+                  configs.put("listeners", "PLAINTEXT://localhost:" + entry.getValue());
                   configs.put("controller.listener.names", "CONTROLLER");
                   configs.put(
                       "listener.security.protocol.map", "CONTROLLER:PLAINTEXT,PLAINTEXT:PLAINTEXT");

@@ -59,6 +59,10 @@ dependencies {
     // we don't use slf4j actually, and it is used by kafka so we swallow the log.
     implementation libs["slf4j-nop"]
     implementation libs["protobuf-java"]
+    // the following dependencies are used by the embedded cluster (see org.astraea.it)
+    implementation libs["kafka-core"]
+    implementation libs["kafka-server-common"]
+    implementation libs["kafka-metadata"]
 
     testImplementation libs["junit"]
     // Gradle 9 does not load the launcher automatically
@@ -66,12 +70,14 @@ dependencies {
     testImplementation libs["mockito-core"]
     testImplementation libs["mockito-inline"]
     testImplementation libs["commons-io"]
-    // the following dependencies are used by the embedded cluster (see org.astraea.it)
-    testImplementation libs["kafka-core"]
-    testImplementation libs["kafka-server-common"]
-    testImplementation libs["kafka-metadata"]
+    // the following dependencies are used by the embedded worker (see org.astraea.it)
     testImplementation libs["kafka-connect-runtime"]
     testImplementation libs["kafka-connect-json"]
+}
+
+shadowJar {
+    // the kafka modules declare the same service files
+    mergeServiceFiles()
 }
 
 protobuf {

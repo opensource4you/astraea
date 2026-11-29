@@ -48,9 +48,10 @@ public class Main {
 
   public static class App extends Application {
 
+    private final Context context = new Context();
+
     @Override
     public void start(Stage stage) {
-      var context = new Context();
       context.stage(stage);
       stage.setTitle("Astraea");
       stage.setHeight(900);
@@ -91,6 +92,8 @@ public class Main {
     }
 
     @Override
-    public void stop() {}
+    public void stop() {
+      context.close();
+    }
   }
 }
