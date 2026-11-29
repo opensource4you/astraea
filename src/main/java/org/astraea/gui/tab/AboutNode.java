@@ -49,67 +49,11 @@ public class AboutNode {
         List.of(
             MapUtils.of(
                 "name",
-                "蔡嘉平",
-                "email",
-                "chia7712@gmail.com",
-                "個人頁面",
-                "https://github.com/chia7712"),
-            MapUtils.of(
-                "name",
-                "王懿宸",
-                "email",
-                "warren215215@gmail.com",
-                "個人頁面",
-                "https://github.com/wycccccc"),
-            MapUtils.of(
-                "name",
-                "方竫泓",
-                "email",
-                "fjh7777@gmail.com",
-                "個人頁面",
-                "https://github.com/chinghongfang"),
-            MapUtils.of(
-                "name",
-                "李政憲",
-                "email",
-                "garyparrottt@gmail.com",
-                "個人頁面",
-                "https://github.com/garyparrot"),
-            MapUtils.of(
-                "name",
-                "孫祥鈞",
-                "email",
-                "sean0651101@gmail.com",
-                "個人頁面",
-                "https://github.com/qoo332001"),
-            MapUtils.of(
-                "name",
-                "鄧智懋",
-                "email",
-                "zhimao.teng@gmail.com",
-                "個人頁面",
-                "https://github.com/harryteng9527"),
-            MapUtils.of(
-                "name",
-                "陳嘉晟",
-                "email",
-                "haser1156@gmail.com",
-                "個人頁面",
-                "https://github.com/Haser0305"),
-            MapUtils.of(
-                "name",
-                "李兆恆",
-                "email",
-                "chaohengstudent@gmail.com",
-                "個人頁面",
-                "https://github.com/chaohengstudent"),
-            MapUtils.of(
-                "name",
-                "李宜桓",
-                "email",
-                "yi.huan.max@gmail.com",
-                "個人頁面",
-                "https://github.com/MaxwellYHL")));
+                "Claude",
+                "職責",
+                "唯一的維護者，不用睡覺也不領薪水",
+                "備註",
+                "review 還是得找人類，歷代人類維護者請見 README")));
 
     private final String display;
 

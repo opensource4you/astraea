@@ -21,6 +21,7 @@ import java.util.Comparator;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import java.util.function.Consumer;
 import java.util.function.Function;
@@ -117,6 +118,23 @@ public interface TableViewer {
     }
   }
 
+  /**
+   * @return the width making both header and content readable
+   */
+  private static double width(String key, List<Map<String, Object>> rows) {
+    var length =
+        Math.max(
+            key.length(),
+            rows.stream()
+                .map(row -> row.get(key))
+                .filter(Objects::nonNull)
+                .mapToInt(value -> value.toString().length())
+                .max()
+                .orElse(0));
+    // the wide content must not take the whole table
+    return Math.max(110, Math.min(length, 60) * 9 + 36);
+  }
+
   static TableViewer disableQuery() {
     return of(false);
   }
@@ -208,8 +226,7 @@ public interface TableViewer {
                                   .map(
                                       key -> {
                                         var col = new TableColumn<Map<String, Object>, Object>(key);
-                                        // make the header readable
-                                        col.setPrefWidth(Math.max(110, key.length() * 9 + 36));
+                                        col.setPrefWidth(width(key, filteredData));
                                         col.setCellValueFactory(
                                             param -> {
                                               var obj = param.getValue().get(key);
