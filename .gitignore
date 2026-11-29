@@ -11,7 +11,6 @@ build
 .DS_Store
 
 # generated dockerfiles
-zookeeper.dockerfile
 controller.dockerfile
 broker.dockerfile
 deps.dockerfile

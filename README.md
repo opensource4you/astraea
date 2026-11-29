@@ -30,9 +30,6 @@
 
 1. [快速啟動 Kafka](./docs/run_kafka_broker.md): 使用容器化的方式快速建立`kafka broker`服務
 2. [快速啟動 Worker](./docs/run_kafka_worker.md): 使用容器化的方式快速建立`kafka worker`服務
-3. [快速啟動 Zookeeper](./docs/run_zookeeper.md): 使用容器化的方式快速建立`zookeeper`服務
-4. [快速啟動 Prometheus](./docs/run_prometheus.md):  建構`Kafka`叢集資訊收集系統
-5. [快速啟動 Grafana](./docs/run_grafana.md): 建置圖形化介面監控`kafka`叢集使用狀況
 
 # Kafka Q&A
 

@@ -13,7 +13,7 @@ Kafka Cluster由多個brokers組成，一個broker內儲存多個topics，一個
 
 #### broker with zookeeper
 
-[成功部署Zookeeper後](./run_zookeeper.md)，可以利用`Zookeeper`腳本輸出的訊息來啟動broker
+成功部署Zookeeper後，可以利用`Zookeeper`腳本輸出的訊息來啟動broker
 
 ```bash
 /home/username/Documents/astraea/docker/start_broker.sh zookeeper.connect=192.168.103.24:18098
