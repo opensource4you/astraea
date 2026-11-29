@@ -74,7 +74,6 @@ function requireProperty() {
 
 function generateDockerfileBySource() {
   local kafka_repo="https://github.com/${KAFKA_ACCOUNT}/kafka"
-  local repo="https://github.com/${ACCOUNT}/astraea"
 
   echo "# this dockerfile is generated dynamically
 FROM ghcr.io/opensource4you/astraea/deps AS build
@@ -87,10 +86,6 @@ RUN git checkout $KAFKA_VERSION
 RUN ./gradlew clean releaseTarGz
 RUN mkdir /opt/kafka
 RUN tar -zxvf \$(find ./core/build/distributions/ -maxdepth 1 -type f \( -iname \"kafka*tgz\" ! -iname \"*sit*\" \)) -C /opt/kafka --strip-components=1
-RUN git clone ${repo} /tmp/astraea
-WORKDIR /tmp/astraea
-RUN ./gradlew clean shadowJar
-RUN cp /tmp/astraea/connector/build/libs/astraea-*-all.jar /opt/kafka/libs/
 
 FROM docker.io/azul/zulu-openjdk:25-jre
 
@@ -129,10 +124,6 @@ WORKDIR /tmp
 RUN wget $kafka_url
 RUN mkdir /opt/kafka
 RUN tar -zxvf kafka_2.13-${version}.tgz -C /opt/kafka --strip-components=1
-RUN git clone ${repo} /tmp/astraea
-WORKDIR /tmp/astraea
-RUN ./gradlew clean shadowJar
-RUN cp /tmp/astraea/connector/build/libs/astraea-*-all.jar /opt/kafka/libs/
 
 FROM docker.io/azul/zulu-openjdk:25-jre
 

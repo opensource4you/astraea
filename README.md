@@ -14,29 +14,29 @@
 | 李兆恆 | chaohengstudent@gmail.com | https://github.com/chaohengstudent |
 | 李宜桓 | yi.huan.max@gmail.com     | https://github.com/MaxwellYHL      |
 
-# Kafka 工具
+# Astraea GUI
 
-`Astraea` 提供各式工具來降低`Kafka`使用門檻以及提高`Kafka`效能和資源使用率
+`Astraea` 是一個簡單好用的 `Kafka` 圖形化工具，全程使用 `Kafka` 官方 APIs 來調閱與設定叢集資訊
 
-1. [快速啟動 Zookeeper](./docs/run_zookeeper.md): 使用容器化的方式快速建立`zookeeper`服務
-2. [快速啟動 Kafka](./docs/run_kafka_broker.md): 使用容器化的方式快速建立`kafka broker`服務
-3. [快速啟動 Worker](./docs/run_kafka_worker.md): 使用容器化的方式快速建立`kafka worker`服務
-4. [快速啟動 Hadoop](./docs/run_hadoop.md): 使用容器化的方式快速建立`hadoop`服務
-5. [快速啟動 Prometheus](./docs/run_prometheus.md):  建構`Kafka`叢集資訊收集系統
-6. [快速啟動 Grafana](./docs/run_grafana.md): 建置圖形化介面監控`kafka`叢集使用狀況
-7. [Performance Tool](./docs/performance_benchmark.md): 可模擬多種使用情境來驗證`Kafka`叢集的吞吐量和延遲
-8. [Web Server](./docs/web_server/README.md): 可透過`Restful APIs`操作`Kafka`叢集
-9. [Partitioner](docs/partitioner/README.md): 強大且高效率的 Kafka partitioner 實作
-10. [Balancer](docs/balancer/README.md): `Kafka` 伺服器端負載平衡工具
-11. [GUI](docs/gui/README.md): 簡單好用的叢集資訊圖形化工具
-12. [Connector](./docs/connector/README.md): 提供基於 `kafka connector` 實作的高效平行化工具，包含效能測試和資料遷移等工具
-13. [Build](docs/build_project.md): 說明如何建構與測試本專案各模組
+1. [GUI](docs/gui/README.md): 說明如何下載、設定與使用 `Astraea GUI`
+2. [Build](docs/build_project.md): 說明如何建構與測試本專案
+
+本專案過去包含的 `Performance Tool`、`Web Server`、`Partitioner`、`Balancer` 工具以及 `Connector` 等模組已經移除，
+需要的話請參考 [移除前的程式碼](https://github.com/opensource4you/astraea/tree/038b54239296505811ae059eb4a182e4e83cc493)
+
+# 測試用腳本
+
+`docker` 資料夾下的腳本可以用容器快速建立測試用的服務
+
+1. [快速啟動 Kafka](./docs/run_kafka_broker.md): 使用容器化的方式快速建立`kafka broker`服務
+2. [快速啟動 Worker](./docs/run_kafka_worker.md): 使用容器化的方式快速建立`kafka worker`服務
+3. [快速啟動 Zookeeper](./docs/run_zookeeper.md): 使用容器化的方式快速建立`zookeeper`服務
+4. [快速啟動 Prometheus](./docs/run_prometheus.md):  建構`Kafka`叢集資訊收集系統
+5. [快速啟動 Grafana](./docs/run_grafana.md): 建置圖形化介面監控`kafka`叢集使用狀況
 
 # Kafka Q&A
 
 * [Kafka Q&A](./docs/kafka_Q&A.md): 整理`Kafka`在使用上可能會遇到的問題以及解決方法
-
-* [Astraea 故障排除](./docs/troubleshooting.md)： 統整 Astraea 工具使用上可能會遇到的問題和解決方法
 
 # 技術發表
 

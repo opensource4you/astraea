@@ -19,7 +19,6 @@ source $DOCKER_FOLDER/docker_build_common.sh
 
 # ===============================[global variables]===============================
 declare -r ACCOUNT=${ACCOUNT:-opensource4you}
-declare -r VERSION=${VERSION:-main}
 declare -r KAFKA_ACCOUNT=${KAFKA_ACCOUNT:-apache}
 declare -r KAFKA_VERSION=${KAFKA_REVISION:-${KAFKA_VERSION:-4.2.0}}
 declare -r DOCKERFILE=$DOCKER_FOLDER/broker.dockerfile
@@ -74,7 +73,6 @@ function showHelp() {
 
 function generateDockerfileBySource() {
   local kafka_repo="https://github.com/${KAFKA_ACCOUNT}/kafka"
-  local astraea_repo="https://github.com/${ACCOUNT}/astraea"
   echo "# this dockerfile is generated dynamically
 FROM ghcr.io/opensource4you/astraea/deps AS build
 
@@ -92,14 +90,6 @@ RUN git checkout $KAFKA_VERSION
 RUN ./gradlew clean releaseTarGz
 RUN mkdir /opt/kafka
 RUN tar -zxvf \$(find ./core/build/distributions/ -maxdepth 1 -type f \( -iname \"kafka*tgz\" ! -iname \"*sit*\" \)) -C /opt/kafka --strip-components=1
-
-# build astraea from source code
-RUN git clone --depth=1 ${astraea_repo} /tmp/astraea
-WORKDIR /tmp/astraea
-RUN git fetch --depth=1 origin $VERSION
-RUN git checkout $VERSION
-RUN ./gradlew clean build -x test
-RUN cp /tmp/astraea/common/build/libs/*.jar /opt/kafka/libs/
 
 FROM docker.io/azul/zulu-openjdk:25-jre
 

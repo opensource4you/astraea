@@ -1,12 +1,10 @@
 ### Build and Test Project
 
-#### 各模組說明 ####
+本專案是單一模組的 Gradle 專案：
 
-- app: 處理與web server，成本分析與負載平衡等功能之模組
-- common: 有關叢集，客戶端等分析，管理與平衡等功能之模組
-- gui: 與圖形化界面功能相關的模組
-- connector: 基於 Kafka connector 實作的各式分散式工具
-- it: 針對專案測試所提供的叢集環境
+- `src/main/java/org/astraea/gui`: 圖形化界面
+- `src/main/java/org/astraea/common`: GUI 使用的 Kafka admin、metrics 等工具
+- `src/test/java/org/astraea/it`: 測試用的嵌入式叢集
 
 以下示範如何建構與測試本專案
 
@@ -16,22 +14,13 @@
 #### 清理並測試整個專案 ####
     ./gradlew cleanTest test
 
-#### 各模組測試指令 ####
+可以至 `./build/reports/tests/test` 查看測試報告
 
-清理test，並測試 common 模組
-
-可以至 `./app/build/reports/test` 查看測試報告
-
-    ./gradlew cleanTest common:test
+#### 只測試特定類別 ####
+    ./gradlew cleanTest test --tests AdminTest
 
 #### 清理先建構之資料
     ./gradlew clean 
-
-#### 直接運行 main class ####
-
-如果要取得 app 的版本資訊，可以透過以下指令直接執行
-
-    ./gradlew clean app:run -version
 
 #### 運行 GUI 程式 ####
 
@@ -39,9 +28,9 @@
 
     ./gradlew shadowJar
 
-可在 GUI 模組下找到可執行的 jar 檔案 (`./gui/build/libs/astraea-gui-[VERSION]-all.jar`)
+可在 `./build/libs` 下找到可執行的 jar 檔案 (`astraea-gui-[VERSION]-all.jar`)
 
-    java -jar astraea-gui-[VERSION]-all.jar
+    java -jar ./build/libs/astraea-gui-[VERSION]-all.jar
 
 - 請將`[VERSION]`替換為建構完成後所顯示之版本號（例如：_java -jar astraea-gui-0.3.0-all.jar_）
 #### 透過 docker 運行專案測試 ####

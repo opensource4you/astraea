@@ -15,11 +15,71 @@
  * limitations under the License.
  */
 plugins {
+    id 'java'
+    id 'maven-publish'
     id "com.diffplug.spotless" version "8.2.1"
+    id "com.google.protobuf" version "0.9.4"
+    id 'org.openjfx.javafxplugin' version '0.0.14'
+    id "com.gradleup.shadow" version "9.3.1"
 }
+
+apply from: "$rootDir/gradle/dependencies.gradle"
 
 repositories {
     mavenCentral()
+}
+
+java {
+    sourceCompatibility = 17
+    targetCompatibility = 17
+}
+
+javafx {
+    version = "21"
+    modules = ['javafx.controls']
+}
+
+ext {
+    numberOfForks = project.hasProperty('maxParallelForks') ? maxParallelForks.toInteger() : Math.max((int) (Runtime.runtime.availableProcessors() / 2), 1)
+}
+
+base {
+    archivesName = 'astraea-gui'
+}
+
+jar {
+    manifest {
+        attributes 'Main-Class': 'org.astraea.gui.Main'
+    }
+}
+
+dependencies {
+    implementation libs["kafka-client"]
+    implementation libs["jackson-datatype-jdk8"]
+    // we don't use slf4j actually, and it is used by kafka so we swallow the log.
+    implementation libs["slf4j-nop"]
+    implementation libs["protobuf-java"]
+
+    testImplementation libs["junit"]
+    // Gradle 9 does not load the launcher automatically
+    testRuntimeOnly libs["junit-platform-launcher"]
+    testImplementation libs["mockito-core"]
+    testImplementation libs["mockito-inline"]
+    testImplementation libs["commons-io"]
+    // the following dependencies are used by the embedded cluster (see org.astraea.it)
+    testImplementation libs["kafka-core"]
+    testImplementation libs["kafka-server-common"]
+    testImplementation libs["kafka-metadata"]
+    testImplementation libs["kafka-connect-runtime"]
+    testImplementation libs["kafka-connect-json"]
+}
+
+protobuf {
+    // Configure the protoc executable
+    protoc {
+        // Download from repositories
+        artifact = "com.google.protobuf:protoc:${versions["protobuf"]}"
+    }
 }
 
 spotless {
@@ -36,4 +96,125 @@ spotless {
             }
         }
     }
+}
+
+publishing {
+    publications {
+        binary(MavenPublication) {
+            groupId = 'org.astraea'
+            artifactId = 'astraea-gui'
+            artifact shadowJar
+        }
+    }
+    repositories {
+        maven {
+            url = "https://maven.pkg.github.com/opensource4you/astraea"
+            credentials {
+                username = System.getenv("GITHUB_ACTOR")
+                password = System.getenv("GITHUB_TOKEN")
+            }
+        }
+    }
+}
+
+tasks.named('test') {
+    // Use JUnit Platform for unit tests.
+    useJUnitPlatform()
+
+    maxParallelForks = numberOfForks
+    // make isolation for tests. It may be expensive but stability is first choice.
+    forkEvery = 1
+    testLogging {
+        events "PASSED", "STARTED", "FAILED", "SKIPPED"
+        exceptionFormat = 'full'
+    }
+
+    minHeapSize = "1024m"
+    maxHeapSize = "2048m"
+}
+
+private String exec(String[] args) {
+    def stdout = new ByteArrayOutputStream()
+    exec {
+        commandLine args
+        standardOutput = stdout
+    }
+    // If the shell is wrapped by cygwin, the line separator is changed to \n...
+    // Hence, checking the separator manually is more suitable in this case
+    def s = stdout.toString()
+    if (s.contains("\r\n")) return s.replaceAll("\r\n", "")
+    return s.replaceAll("\n", "")
+}
+
+import org.apache.tools.ant.taskdefs.condition.Os
+
+import java.nio.file.Files
+
+private String whoami() {
+    try {
+        if (Os.isFamily(Os.FAMILY_WINDOWS)) {
+            def fullName = exec("whoami")
+            def backslash = fullName.lastIndexOf("\\")
+            if (backslash == -1) return fullName
+            else fullName.substring(backslash + 1)
+        } else return exec("whoami")
+    } catch (Throwable ignored) {
+        return "Unknown"
+    }
+}
+
+private String user() {
+    try {
+        return exec("git", "config", "user.name")
+    } catch (Throwable ignored) {
+        // if git's user is not set, git will return exit code 1
+        return whoami()
+    }
+}
+
+private String revision() {
+    try {
+        return exec("git", "log", "-1", "--pretty=format:%H")
+    } catch (Throwable ignored) {
+        // if git's user is not set, git will return exit code 1
+        return "Unknown"
+    }
+}
+
+private static String date() {
+    return new Date().format('yyyy-MM-dd HH:mm:ss')
+}
+
+private String version() {
+    return project.version.toString()
+}
+
+task initializer {
+    doLast {
+        def file = java.nio.file.Path.of("$projectDir" + "/src/main/java/org/astraea/common/VersionUtils.java")
+        Files.deleteIfExists(file)
+        String code = """package org.astraea.common;
+// DON'T touch this file!!! It is generated dynamically. see build.gradle
+public final class VersionUtils {
+  public static final String VERSION = \"${version()}\";
+  public static final String BUILDER = \"${user()}\";
+  public static final String REVISION = \"${revision()}\";
+  public static final String DATE = \"${date()}\";
+  private VersionUtils() {}
+}
+"""
+        def writer = Files.newBufferedWriter(file)
+        try {
+            writer.write(code.replaceAll("\n", System.lineSeparator()))
+        } finally {
+            writer.close()
+        }
+    }
+}
+
+/**
+ * Generating VersionUtils must run before compileJava.
+ */
+tasks.matching { it.name != 'initializer' && it.name == "compileJava" }.all { Task task ->
+    task.dependsOn initializer
 }
