@@ -33,13 +33,3 @@
     java -jar ./build/libs/astraea-gui-[VERSION]-all.jar
 
 - 請將`[VERSION]`替換為建構完成後所顯示之版本號（例如：_java -jar astraea-gui-0.3.0-all.jar_）
-#### 透過 docker 運行專案測試 ####
-
-運行docker container
-
-    docker run --rm -ti \
-    -v $HOME/project/astraea:/tmp/astraea \
-    ghcr.io/opensource4you/astraea/deps \
-    /bin/bash
-
-在運行的 container 中移至 `/tmp/astraea` 後，透過上方方式測試專案

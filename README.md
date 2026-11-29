@@ -21,15 +21,8 @@
 1. [GUI](docs/gui/README.md): 說明如何下載、設定與使用 `Astraea GUI`
 2. [Build](docs/build_project.md): 說明如何建構與測試本專案
 
-本專案過去包含的 `Performance Tool`、`Web Server`、`Partitioner`、`Balancer` 工具以及 `Connector` 等模組已經移除，
+本專案過去包含的 `Performance Tool`、`Web Server`、`Partitioner`、`Balancer` 工具以及 `Connector` 等模組以及 `docker` 腳本已經移除，
 需要的話請參考 [移除前的程式碼](https://github.com/opensource4you/astraea/tree/038b54239296505811ae059eb4a182e4e83cc493)
-
-# 測試用腳本
-
-`docker` 資料夾下的腳本可以用容器快速建立測試用的服務
-
-1. [快速啟動 Kafka](./docs/run_kafka_broker.md): 使用容器化的方式快速建立`kafka broker`服務
-2. [快速啟動 Worker](./docs/run_kafka_worker.md): 使用容器化的方式快速建立`kafka worker`服務
 
 # Kafka Q&A
 

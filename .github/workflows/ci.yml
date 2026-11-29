@@ -1,20 +1,16 @@
-# This workflow uses actions that are not certified by GitHub.
-# They are provided by a third-party and are governed by
-# separate terms of service, privacy policy, and support
-# documentation.
-
 name: PreCommit
 
 on: [push, pull_request]
 
 jobs:
-  container-test-job:
+  test-job:
     runs-on: ubuntu-latest
-    container:
-      image: ghcr.io/opensource4you/astraea/deps
-      options: --cpus 2
     steps:
       - uses: actions/checkout@v5
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: 21
       - name: build
         run: ./gradlew clean build testClasses -x test --no-daemon
       - name: unit tests
