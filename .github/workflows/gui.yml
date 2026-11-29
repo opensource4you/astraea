@@ -1,6 +1,9 @@
-# Build the executable jar of Astraea GUI for each platform. The jar bundles the JavaFX
-# of the platform it is built on, so it can be executed by "java -jar" directly.
-# The jars built from main are uploaded to the "snapshot" release.
+# Build Astraea GUI for each platform:
+# 1) the executable jar. It bundles the JavaFX of the platform it is built on, so it can be
+#    executed by "java -jar" directly.
+# 2) the application. It bundles the java runtime as well, so it can be launched by double-click
+#    without installing java. There are also rpm and deb packages for linux.
+# The files built from main are uploaded to the "snapshot" release.
 
 name: GUI
 
@@ -23,16 +26,23 @@ jobs:
         include:
           - os: ubuntu-latest
             platform: linux
+            app: astraea-gui-linux.tar.gz
+            launcher: xvfb-run -a dist/Astraea/bin/Astraea
           - os: macos-latest
             platform: mac
+            app: astraea-gui-mac.zip
+            launcher: dist/Astraea.app/Contents/MacOS/Astraea
           - os: windows-latest
             platform: windows
+            app: astraea-gui-windows.zip
+            launcher: dist/Astraea/Astraea.exe
     runs-on: ${{ matrix.os }}
     defaults:
       run:
         shell: bash
     env:
       JAR: astraea-gui-${{ matrix.platform }}.jar
+      APP: ${{ matrix.app }}
     steps:
       # gradlew is a shell script, so it must keep the LF line endings on windows
       - name: keep line endings
@@ -44,16 +54,49 @@ jobs:
           java-version: 21
       - name: build
         run: |
-          ./gradlew clean shadowJar --no-daemon
+          # retry once since the plugin portal is flaky
+          ./gradlew clean shadowJar --no-daemon || ./gradlew clean shadowJar --no-daemon
           cp build/libs/astraea-gui-*-all.jar "$JAR"
+      - name: package the application
+        run: |
+          mkdir input
+          cp "$JAR" input/astraea-gui.jar
+          jpackage --type app-image --name Astraea --dest dist \
+            --input input --main-jar astraea-gui.jar --main-class org.astraea.gui.Main
       - name: smoke test
+        run: |
+          # the GUI keeps running, so it starts up successfully if it is still alive
+          ${{ matrix.launcher }} &
+          pid=$!
+          sleep 30
+          if kill -0 "$pid" 2>/dev/null; then
+            echo "the application is running"
+            kill "$pid" || true
+          else
+            wait "$pid" || echo "exit code: $?"
+            echo "the application fails to start"
+            exit 1
+          fi
+      - name: archive the application
+        working-directory: dist
+        run: |
+          case "$RUNNER_OS" in
+            Linux) tar -czf "../$APP" Astraea ;;
+            macOS) ditto -c -k --keepParent Astraea.app "../$APP" ;;
+            Windows) 7z a "../$APP" Astraea ;;
+          esac
+      # the packages add Astraea to the application menu
+      - name: build the linux packages
         if: runner.os == 'Linux'
         run: |
-          # the GUI keeps running, so getting killed by the timeout (124) means it starts up
-          code=0
-          timeout 30 xvfb-run -a java -jar "$JAR" || code=$?
-          echo "exit code: $code"
-          [ "$code" -eq 124 ]
+          sudo apt-get update
+          sudo apt-get install -y rpm fakeroot
+          for type in rpm deb; do
+            jpackage --type "$type" --name astraea --app-image dist/Astraea \
+              --linux-shortcut --linux-menu-group "Development" --dest pkg
+          done
+          mv pkg/*.rpm astraea-gui-linux.rpm
+          mv pkg/*.deb astraea-gui-linux.deb
       - name: upload to the snapshot release
         if: github.ref == 'refs/heads/main'
         env:
@@ -62,5 +105,5 @@ jobs:
         run: |
           git push -f origin "$GITHUB_SHA:refs/tags/snapshot"
           gh release create snapshot --prerelease --title "Snapshot" --notes "" || true
-          gh release edit snapshot --notes "Built from $GITHUB_SHA. Run it by \`java -jar astraea-gui-<platform>.jar\` (Java 17+)."
-          gh release upload snapshot "$JAR" --clobber
+          gh release edit snapshot --notes "Built from $GITHUB_SHA. The tar.gz/zip is the application launched by double-click. The jar is run by \`java -jar\` (Java 17+)."
+          gh release upload snapshot astraea-gui-* --clobber
