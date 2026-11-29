@@ -144,11 +144,11 @@ public class ClusterNode {
     var properties = load();
     var multiInput =
         List.of(
-            TextInput.required(
+            TextInput.of(
                 BOOTSTRAP_SERVERS,
                 EditableText.singleLine()
+                    .hint("leave it empty to start a local cluster")
                     .defaultValue(properties.map(p -> p.bootstrapServers).orElse(null))
-                    .disallowEmpty()
                     .build()),
             TextInput.of(
                 BROKER_JMX_PORT,
@@ -185,77 +185,52 @@ public class ClusterNode {
                   prop.workerJmxPort =
                       Optional.ofNullable(argument.nonEmptyTexts().get(WORKER_JMX_PORT))
                           .map(Integer::parseInt);
-                  save(prop);
-                  var newAdmin = Admin.of(prop.bootstrapServers);
+                  // the local cluster gets started if there is no bootstrap servers
+                  var local = prop.bootstrapServers == null;
+                  if (!local) save(prop);
                   var client =
                       prop.workerUrl.map(
                           url ->
                               ConnectorClient.builder()
                                   .url(Utils.packException(() -> new URL("http://" + url)))
                                   .build());
-                  return FutureUtils.combine(
-                      newAdmin.brokers(),
-                      client
-                          .map(ConnectorClient::activeWorkers)
-                          .orElse(CompletableFuture.completedFuture(List.of())),
-                      (brokers, workers) -> {
-                        context.replace(newAdmin);
-                        client.ifPresent(context::replace);
-                        prop.brokerJmxPort.ifPresent(context::brokerJmxPort);
-                        prop.workerJmxPort.ifPresent(context::workerJmxPort);
-                        context.addBrokerClients(brokers);
-                        context.addWorkerClients(
-                            workers.stream()
-                                .map(WorkerStatus::hostname)
-                                .collect(Collectors.toSet()));
-                        logger.log(
-                            "succeed to connect to "
-                                + prop.bootstrapServers
-                                + prop.workerUrl.map(url -> " and " + url).orElse(""));
-                        return List.of();
-                      });
+                  // starting the local cluster is slow, so it must not run on the UI thread
+                  return CompletableFuture.supplyAsync(
+                          () -> local ? context.localCluster() : prop.bootstrapServers)
+                      .thenCompose(
+                          bootstrapServers -> {
+                            var newAdmin = Admin.of(bootstrapServers);
+                            return FutureUtils.combine(
+                                newAdmin.brokers(),
+                                client
+                                    .map(ConnectorClient::activeWorkers)
+                                    .orElse(CompletableFuture.completedFuture(List.of())),
+                                (brokers, workers) -> {
+                                  context.replace(newAdmin);
+                                  client.ifPresent(context::replace);
+                                  prop.brokerJmxPort.ifPresent(context::brokerJmxPort);
+                                  prop.workerJmxPort.ifPresent(context::workerJmxPort);
+                                  context.addBrokerClients(brokers);
+                                  context.addWorkerClients(
+                                      workers.stream()
+                                          .map(WorkerStatus::hostname)
+                                          .collect(Collectors.toSet()));
+                                  logger.log(
+                                      "succeed to connect to "
+                                          + (local ? "the local cluster " : "")
+                                          + bootstrapServers
+                                          + prop.workerUrl.map(url -> " and " + url).orElse(""));
+                                  return List.<Map<String, Object>>of();
+                                });
+                          });
                 })
-            .build();
-    return PaneBuilder.of().firstPart(firstPart).build();
-  }
-
-  private static Node localNode(Context context) {
-    var firstPart =
-        FirstPart.builder()
-            .clickName("START")
-            .tableRefresher(
-                (argument, logger) ->
-                    // starting the cluster is slow, so it must not run on the UI thread
-                    CompletableFuture.supplyAsync(context::localCluster)
-                        .thenCompose(
-                            bootstrapServers -> {
-                              var newAdmin = Admin.of(bootstrapServers);
-                              return newAdmin
-                                  .brokers()
-                                  .thenApply(
-                                      brokers -> {
-                                        context.replace(newAdmin);
-                                        logger.log(
-                                            "the local cluster is running on "
-                                                + bootstrapServers
-                                                + ", and the GUI is connected to it");
-                                        return List.<Map<String, Object>>of();
-                                      });
-                            }))
             .build();
     return PaneBuilder.of().firstPart(firstPart).build();
   }
 
   public static Node of(Context context) {
     return Slide.of(
-            Side.TOP,
-            MapUtils.of(
-                "setting",
-                settingNode(context),
-                "local",
-                localNode(context),
-                "configs",
-                configNode(context)))
+            Side.TOP, MapUtils.of("setting", settingNode(context), "configs", configNode(context)))
         .node();
   }
 }
