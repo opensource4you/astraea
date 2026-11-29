@@ -16,6 +16,7 @@
  */
 package org.astraea.gui;
 
+import java.util.Optional;
 import javafx.application.Application;
 import javafx.geometry.Side;
 import javafx.scene.Scene;
@@ -54,10 +55,10 @@ public class Main {
       stage.setTitle("Astraea");
       stage.setHeight(900);
       stage.setWidth(1200);
-      stage.setScene(
+      var scene =
           new Scene(
               Slide.of(
-                      Side.BOTTOM,
+                      Side.TOP,
                       MapUtils.of(
                           "cluster",
                           ClusterNode.of(context),
@@ -81,7 +82,11 @@ public class Main {
                           AboutNode.of(context)))
                   .node(),
               300,
-              300));
+              300);
+      scene.getRoot().getStyleClass().add("main-tabs");
+      Optional.ofNullable(Main.class.getResource("/astraea.css"))
+          .ifPresent(css -> scene.getStylesheets().add(css.toExternalForm()));
+      stage.setScene(scene);
       stage.show();
     }
 

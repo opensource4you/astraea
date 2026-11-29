@@ -28,14 +28,12 @@ import javafx.scene.Node;
 import javafx.scene.control.ComboBox;
 import javafx.scene.control.Label;
 import javafx.scene.control.ListCell;
-import javafx.scene.text.Font;
-import javafx.scene.text.FontWeight;
 
 public interface TextInput {
 
   static TextInput required(String key, EditableText text) {
     var label = new Label(key + "*");
-    label.setFont(Font.font("Verdana", FontWeight.EXTRA_BOLD, 12));
+    label.getStyleClass().add("required-label");
     return of(label, () -> key, text.node(), text::text, true);
   }
 

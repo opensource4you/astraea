@@ -29,6 +29,7 @@ import javafx.scene.Node;
 import javafx.scene.control.CheckBox;
 import javafx.scene.input.KeyCode;
 import javafx.scene.layout.Pane;
+import javafx.scene.layout.Priority;
 import javafx.scene.layout.VBox;
 import org.astraea.gui.button.Click;
 import org.astraea.gui.button.SelectBox;
@@ -70,6 +71,8 @@ public class PaneBuilder {
 
   private PaneBuilder(TableViewer tableViewer) {
     this.tableViewer = tableViewer;
+    // the table gets all remaining space
+    VBox.setVgrow(tableViewer.node(), Priority.ALWAYS);
   }
 
   public PaneBuilder firstPart(FirstPart part) {
@@ -218,7 +221,7 @@ public class PaneBuilder {
     var pane = new VBox(10);
     pane.setPadding(new Insets(15));
     pane.getChildren().setAll(nodes);
-    pane.setAlignment(Pos.CENTER);
+    pane.setAlignment(Pos.TOP_CENTER);
     return pane;
   }
 }

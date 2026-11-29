@@ -134,6 +134,7 @@ public interface TableViewer {
     Supplier<Query> querySupplier =
         () -> enableQuery ? queryField.text().map(Query::of).orElse(Query.ALL) : Query.ALL;
     var totalLabel = new Label();
+    totalLabel.getStyleClass().add("total-label");
     var borderPane = new BorderPane();
     if (enableQuery) borderPane.setTop(queryField.node());
     borderPane.setBottom(totalLabel);
@@ -207,6 +208,8 @@ public interface TableViewer {
                                   .map(
                                       key -> {
                                         var col = new TableColumn<Map<String, Object>, Object>(key);
+                                        // make the header readable
+                                        col.setPrefWidth(Math.max(110, key.length() * 9 + 36));
                                         col.setCellValueFactory(
                                             param -> {
                                               var obj = param.getValue().get(key);
