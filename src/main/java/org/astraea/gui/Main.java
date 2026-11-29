@@ -18,11 +18,10 @@ package org.astraea.gui;
 
 import java.util.Optional;
 import javafx.application.Application;
-import javafx.geometry.Side;
 import javafx.scene.Scene;
 import javafx.stage.Stage;
 import org.astraea.common.MapUtils;
-import org.astraea.gui.pane.Slide;
+import org.astraea.gui.pane.Sidebar;
 import org.astraea.gui.tab.AboutNode;
 import org.astraea.gui.tab.BrokerNode;
 import org.astraea.gui.tab.ClientNode;
@@ -58,33 +57,31 @@ public class Main {
       stage.setWidth(1200);
       var scene =
           new Scene(
-              Slide.of(
-                      Side.TOP,
-                      MapUtils.of(
-                          "cluster",
-                          ClusterNode.of(context),
-                          "broker",
-                          BrokerNode.of(context),
-                          "quorum",
-                          QuorumNode.of(context),
-                          "feature",
-                          FeatureNode.of(context),
-                          "topic",
-                          TopicNode.of(context),
-                          "client",
-                          ClientNode.of(context),
-                          "connector",
-                          ConnectorNode.of(context),
-                          "quota",
-                          QuotaNode.of(context),
-                          "health",
-                          HealthNode.of(context),
-                          "about",
-                          AboutNode.of(context)))
-                  .node(),
+              Sidebar.of(
+                  "Astraea",
+                  MapUtils.of(
+                      "cluster",
+                      ClusterNode.of(context),
+                      "broker",
+                      BrokerNode.of(context),
+                      "quorum",
+                      QuorumNode.of(context),
+                      "feature",
+                      FeatureNode.of(context),
+                      "topic",
+                      TopicNode.of(context),
+                      "client",
+                      ClientNode.of(context),
+                      "connector",
+                      ConnectorNode.of(context),
+                      "quota",
+                      QuotaNode.of(context),
+                      "health",
+                      HealthNode.of(context),
+                      "about",
+                      AboutNode.of(context))),
               300,
               300);
-      scene.getRoot().getStyleClass().add("main-tabs");
       Optional.ofNullable(Main.class.getResource("/astraea.css"))
           .ifPresent(css -> scene.getStylesheets().add(css.toExternalForm()));
       stage.setScene(scene);

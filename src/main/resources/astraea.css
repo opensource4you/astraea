@@ -89,32 +89,39 @@
   -fx-background-insets: 0, 3 0 0 0;
 }
 
-/* the main navigation */
-.main-tabs {
-  -fx-tab-min-height: 44px;
-  -fx-tab-max-height: 44px;
-}
-
-.main-tabs > .tab-header-area > .tab-header-background {
+/* ---------------------------------[sidebar]--------------------------------- */
+.sidebar {
   -fx-background-color: -astraea-nav;
-  -fx-background-insets: 0;
+  -fx-pref-width: 168px;
+  -fx-min-width: 168px;
+  -fx-padding: 0 0 12 0;
 }
 
-.main-tabs > .tab-header-area > .headers-region > .tab > .tab-container > .tab-label {
+.sidebar > .sidebar-title {
+  -fx-text-fill: #ffffff;
+  -fx-font-size: 18px;
+  -fx-font-weight: bold;
+  -fx-padding: 20 20 16 20;
+}
+
+.sidebar > .toggle-button {
+  -fx-background-color: transparent;
+  -fx-background-insets: 0;
+  -fx-background-radius: 0;
   -fx-text-fill: #9ca3af;
   -fx-font-size: 14px;
+  -fx-padding: 10 20 10 20;
+  -fx-cursor: hand;
 }
 
-.main-tabs > .tab-header-area > .headers-region > .tab:hover > .tab-container > .tab-label {
+.sidebar > .toggle-button:hover {
+  -fx-background-color: #1f2937;
   -fx-text-fill: #ffffff;
 }
 
-.main-tabs > .tab-header-area > .headers-region > .tab:selected {
-  -fx-background-color: -astraea-accent, -astraea-nav;
-  -fx-background-insets: 0, 0 0 3 0;
-}
-
-.main-tabs > .tab-header-area > .headers-region > .tab:selected > .tab-container > .tab-label {
+.sidebar > .toggle-button:selected {
+  -fx-background-color: -astraea-accent, #1f2937;
+  -fx-background-insets: 0, 0 0 0 3;
   -fx-text-fill: #ffffff;
 }
 
