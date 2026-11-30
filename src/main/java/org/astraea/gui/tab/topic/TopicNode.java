@@ -408,8 +408,7 @@ public class TopicNode {
                 "metrics", metricsNode(context),
                 "create", createNode(context),
                 "read", DataNode.readNode(context),
-                "write", DataNode.writeNode(context),
-                "import csv", DataNode.csvNode(context)))
+                "write", DataNode.writeNode(context)))
         .node();
   }
 }

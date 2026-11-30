@@ -12,7 +12,7 @@
 - [建立 topic](#建立-topic) `create`
 - [讀取資料](#read) `read`
 - [寫入資料](#write) `write`
-- [匯入 csv](#import-csv) `import csv`
+- [匯入 csv](#import-csv) `write` 裡的 `csv file`
 
 ## 調閱 topic 基本資訊
 `basic` 提供您
@@ -94,13 +94,13 @@
 
 
 ## write
-`write` 提供您單筆 `Key\Value` 寫入指定的`topic` 和 `partition`
+`write` 上方可以切換資料來源：`single record` 提供您單筆 `Key\Value` 寫入指定的`topic` 和 `partition`，`csv file` 則是從檔案匯入（見下一節）
 ![client_producer](../client/client_write.png)
 
 
 ## import csv
 
-`import csv` 提供您讀取 csv 資料並匯入 `topic` 中
+`write` 頁面的 `csv file` 提供您讀取 csv 資料並匯入 `topic` 中
 
 讀取檔案
 - `lines`：指定讀取行數上限

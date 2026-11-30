@@ -30,9 +30,16 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.CompletableFuture;
 import java.util.stream.Collectors;
+import javafx.geometry.Insets;
+import javafx.geometry.Pos;
 import javafx.scene.Node;
+import javafx.scene.control.ToggleButton;
+import javafx.scene.control.ToggleGroup;
+import javafx.scene.layout.BorderPane;
+import javafx.scene.layout.HBox;
 import javafx.stage.FileChooser;
 import org.astraea.common.DataSize;
+import org.astraea.common.MapUtils;
 import org.astraea.common.Utils;
 import org.astraea.common.consumer.Deserializer;
 import org.astraea.common.csv.CsvReader;
@@ -56,7 +63,7 @@ final class DataNode {
 
   private static final String TOPIC_NAMES_KEY = "topics";
 
-  static Node csvNode(Context context) {
+  private static Node csvNode(Context context) {
     var fileChooser = new FileChooser();
     var firstPart =
         FirstPart.builder()
@@ -235,7 +242,37 @@ final class DataNode {
     return PaneBuilder.of().firstPart(firstPart).build();
   }
 
+  /**
+   * @return the page to write data. Users can choose to write a single record or the records from
+   *     the csv file.
+   */
   static Node writeNode(Context context) {
+    var root = new BorderPane();
+    var group = new ToggleGroup();
+    var buttons = new HBox();
+    buttons.setAlignment(Pos.CENTER);
+    buttons.setPadding(new Insets(15, 15, 0, 15));
+    var sources = MapUtils.of("single record", recordNode(context), "csv file", csvNode(context));
+    sources.forEach(
+        (name, node) -> {
+          var button = new ToggleButton(name);
+          button.setToggleGroup(group);
+          // the styles defined by AtlantaFX
+          button.getStyleClass().add(buttons.getChildren().isEmpty() ? "left-pill" : "right-pill");
+          button.setOnAction(
+              ignored -> {
+                // clicking the selected item must not unselect it
+                button.setSelected(true);
+                root.setCenter(node);
+              });
+          buttons.getChildren().add(button);
+        });
+    root.setTop(buttons);
+    ((ToggleButton) buttons.getChildren().get(0)).fire();
+    return root;
+  }
+
+  private static Node recordNode(Context context) {
     var topicKey = "topic";
     var partitionKey = "partition";
     var timestampKey = "timestamp";
