@@ -87,3 +87,14 @@
 .status-bar.status-error {
   -fx-text-fill: -color-danger-fg;
 }
+
+.query-clear {
+  -fx-text-fill: -color-fg-muted;
+  -fx-font-size: 16px;
+  -fx-padding: 0 4 0 4;
+  -fx-cursor: hand;
+}
+
+.query-clear:hover {
+  -fx-text-fill: -color-fg-default;
+}

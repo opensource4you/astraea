@@ -86,6 +86,24 @@ public class QueryTest {
   }
 
   @Test
+  void testText() {
+    // the plain text matches any value, and it ignores case
+    Assertions.assertTrue(Query.of("111").required(TABLE));
+    Assertions.assertTrue(Query.of("FALSE").required(TABLE));
+    Assertions.assertFalse(Query.of("nothing").required(TABLE));
+    // the plain text can be combined with other conditions
+    Assertions.assertTrue(Query.of("111 && controller=false").required(TABLE));
+    Assertions.assertFalse(Query.of("111 && controller=true").required(TABLE));
+    Assertions.assertTrue(Query.of("nothing || port=111").required(TABLE));
+  }
+
+  @Test
+  void testIncompleteQuery() {
+    Assertions.assertThrows(IllegalArgumentException.class, () -> Query.of("size>"));
+    Assertions.assertThrows(IllegalArgumentException.class, () -> Query.of("port>="));
+  }
+
+  @Test
   void testEmpty() {
     assertTrue("");
     assertTrue(" ");

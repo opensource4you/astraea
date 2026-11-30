@@ -16,6 +16,7 @@
  */
 package org.astraea.gui.table;
 
+import atlantafx.base.controls.CustomTextField;
 import java.util.Collection;
 import java.util.Comparator;
 import java.util.LinkedHashSet;
@@ -28,6 +29,7 @@ import java.util.function.Consumer;
 import java.util.function.Function;
 import java.util.function.Supplier;
 import java.util.stream.Collectors;
+import javafx.animation.PauseTransition;
 import javafx.application.Platform;
 import javafx.beans.property.ReadOnlyObjectWrapper;
 import javafx.event.EventHandler;
@@ -44,10 +46,10 @@ import javafx.scene.input.KeyCodeCombination;
 import javafx.scene.input.KeyCombination;
 import javafx.scene.input.KeyEvent;
 import javafx.scene.layout.BorderPane;
+import javafx.util.Duration;
 import org.astraea.common.MapUtils;
 import org.astraea.gui.Query;
 import org.astraea.gui.pane.Slide;
-import org.astraea.gui.text.EditableText;
 
 public interface TableViewer {
 
@@ -65,12 +67,19 @@ public interface TableViewer {
 
   List<Map<String, Object>> filteredData();
 
-  /**
-   * invoked by query field.
-   *
-   * @param keyAction the pressed key on the query field
-   */
-  void keyAction(Consumer<KeyEvent> keyAction);
+  String QUERY_TIP =
+      """
+      type any text to find the rows containing it.
+      the following operators filter rows by column:
+        topic=chia        the value equals to chia (wildcard is supported: topic=chia*)
+        size>10GB         the value is bigger than 10GB (also >=, <, <=, ==)
+        topic=            the value is empty
+      conditions are combined by && and ||\
+      """;
+
+  private static String summary(int filtered, int total) {
+    return filtered == total ? "total: " + total : filtered + " / " + total;
+  }
 
   class CopyableEvent implements EventHandler<KeyEvent> {
     private static final List<KeyCodeCombination> COPY_CELL =
@@ -151,19 +160,20 @@ public interface TableViewer {
   }
 
   private static TableViewer of(boolean enableQuery) {
-    var queryField =
-        EditableText.singleLine()
-            .hint(
-                "press ENTER to query. example: topic=chia && size>10GB || *timestamp*>=2022-10-22T04:57:43.530")
-            .build();
-    Supplier<Query> querySupplier =
-        () -> enableQuery ? queryField.text().map(Query::of).orElse(Query.ALL) : Query.ALL;
+    var queryField = new CustomTextField();
+    queryField.setPromptText("filter by any text, or by column like topic=chia && size>10GB");
+    queryField.setTooltip(new Tooltip(QUERY_TIP));
+    var clear = new Label("\u00d7");
+    clear.getStyleClass().add("query-clear");
+    clear.setOnMouseClicked(ignored -> queryField.clear());
+    clear.visibleProperty().bind(queryField.textProperty().isNotEmpty());
+    queryField.setRight(clear);
+    Supplier<Query> querySupplier = () -> enableQuery ? Query.of(queryField.getText()) : Query.ALL;
     var totalLabel = new Label();
     totalLabel.getStyleClass().add("total-label");
     var borderPane = new BorderPane();
     borderPane.setBottom(totalLabel);
-    Consumer<Integer> updateTotal =
-        value -> Platform.runLater(() -> totalLabel.setText("total: " + value));
+    Consumer<String> updateTotal = text -> Platform.runLater(() -> totalLabel.setText(text));
     return new TableViewer() {
 
       private volatile Slide<TableView<Map<String, Object>>> slide;
@@ -172,9 +182,17 @@ public interface TableViewer {
 
       private volatile Map<String, String> tips = Map.of();
 
-      private void refresh() {
-        var query = querySupplier.get();
-        allFilteredData =
+      private volatile Query validQuery = Query.ALL;
+
+      {
+        // filter the data when users stop typing
+        var pause = new PauseTransition(Duration.millis(200));
+        pause.setOnFinished(ignored -> refresh());
+        queryField.textProperty().addListener((o, previous, now) -> pause.playFromStart());
+      }
+
+      private Map<String, List<Map<String, Object>>> filter(Query query) {
+        Map<String, List<Map<String, Object>>> result =
             allData.entrySet().stream()
                 .collect(
                     MapUtils.toLinkedHashMap(
@@ -199,6 +217,19 @@ public interface TableViewer {
                                           .collect(MapUtils.toLinkedHashMap(k -> k, item::get));
                                     })
                                 .collect(Collectors.toUnmodifiableList())));
+        return result;
+      }
+
+      private void refresh() {
+        if (allData.isEmpty()) return;
+        try {
+          var query = querySupplier.get();
+          allFilteredData = filter(query);
+          validQuery = query;
+        } catch (RuntimeException e) {
+          // the query is incomplete, so the previous one is still used
+          allFilteredData = filter(validQuery);
+        }
 
         var allTables =
             allFilteredData.keySet().stream()
@@ -209,6 +240,7 @@ public interface TableViewer {
                           var table = new TableView<Map<String, Object>>();
                           table.getSelectionModel().setCellSelectionEnabled(true);
                           table.setOnKeyPressed(new CopyableEvent());
+                          table.setPlaceholder(new Label("no matching rows"));
                           var filteredData = allFilteredData.get(name);
                           var sortName =
                               table.getSortOrder().isEmpty()
@@ -220,8 +252,11 @@ public interface TableViewer {
                               table.getSortOrder().isEmpty()
                                   ? TableColumn.SortType.ASCENDING
                                   : table.getSortOrder().get(0).getSortType();
+                          // keep the columns even if no row matches
+                          var columnSource =
+                              filteredData.isEmpty() ? allData.get(name) : filteredData;
                           var columns =
-                              filteredData.stream()
+                              columnSource.stream()
                                   .map(Map::keySet)
                                   .sorted(
                                       Comparator.comparingInt((Set<String> o) -> o.size())
@@ -277,7 +312,9 @@ public interface TableViewer {
             Slide.of(
                 Side.BOTTOM,
                 allTables,
-                (name, t) -> updateTotal.accept(allFilteredData.get(name).size()));
+                (name, t) ->
+                    updateTotal.accept(
+                        summary(allFilteredData.get(name).size(), allData.get(name).size())));
         Platform.runLater(() -> borderPane.setCenter(slide.node()));
       }
 
@@ -288,7 +325,7 @@ public interface TableViewer {
 
       @Override
       public Optional<Node> queryNode() {
-        return enableQuery ? Optional.of(queryField.node()) : Optional.empty();
+        return enableQuery ? Optional.of(queryField) : Optional.empty();
       }
 
       @Override
@@ -310,11 +347,6 @@ public interface TableViewer {
         var filteredData = allFilteredData.get(selected.getKey());
         if (filteredData == null) return List.of();
         return filteredData;
-      }
-
-      @Override
-      public void keyAction(Consumer<KeyEvent> keyAction) {
-        if (enableQuery) queryField.keyAction(keyAction);
       }
     };
   }

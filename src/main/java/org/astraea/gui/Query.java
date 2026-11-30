@@ -66,12 +66,20 @@ public interface Query {
         subStrings.stream()
             .map(String::trim)
             .flatMap(
-                string ->
-                    Stream.of(
-                        forNumber(string).stream(),
-                        forEmpty(string).stream(),
-                        forString(string).stream()))
-            .flatMap(a -> a)
+                string -> {
+                  // the value is not typed yet
+                  if (Stream.of(">", "<", ">=", "<=", "==").anyMatch(string::endsWith))
+                    throw new IllegalArgumentException("incomplete query: " + string);
+                  var parsed =
+                      Stream.of(forNumber(string), forEmpty(string), forString(string))
+                          .flatMap(Optional::stream)
+                          .toList();
+                  if (!parsed.isEmpty()) return parsed.stream();
+                  if (string.contains("=") || string.contains("<") || string.contains(">"))
+                    throw new IllegalArgumentException("incomplete query: " + string);
+                  // the string without operator is a plain text
+                  return Stream.of(forText(string));
+                })
             .collect(Collectors.toList());
     return new Query() {
       @Override
@@ -95,6 +103,24 @@ public interface Query {
           }
         }
         return match == null || match;
+      }
+    };
+  }
+
+  /** match the item having any value containing the text. The comparison is case-insensitive. */
+  static Query forText(String text) {
+    var lowerCase = text.toLowerCase();
+    return new Query() {
+      @Override
+      public boolean required(String key) {
+        // the plain text is not related to any key, so the order of keys is unchanged
+        return false;
+      }
+
+      @Override
+      public boolean required(Map<String, Object> item) {
+        return item.values().stream()
+            .anyMatch(value -> value != null && value.toString().toLowerCase().contains(lowerCase));
       }
     };
   }
