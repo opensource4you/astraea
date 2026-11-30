@@ -15,90 +15,19 @@
  * limitations under the License.
  */
 
-/* ---------------------------------[palette]--------------------------------- */
-.root {
-  -astraea-accent: #2563eb;
-  -astraea-accent-dark: #1d4ed8;
-  -astraea-accent-light: #dbeafe;
-  -astraea-surface: #ffffff;
-  -astraea-canvas: #f3f4f6;
-  -astraea-border: #d1d5db;
-  -astraea-text: #1f2937;
-  -astraea-muted: #6b7280;
-  -astraea-nav: #111827;
-
-  -fx-font-size: 13px;
-  -fx-base: #f3f4f6;
-  -fx-background: -astraea-canvas;
-  -fx-control-inner-background: -astraea-surface;
-  -fx-accent: -astraea-accent;
-  -fx-focus-color: -astraea-accent;
-  -fx-faint-focus-color: transparent;
-  -fx-text-background-color: -astraea-text;
-}
-
-/* ----------------------------------[tabs]----------------------------------- */
-.tab-pane {
-  -fx-tab-min-height: 34px;
-  -fx-tab-max-height: 34px;
-}
-
-.tab-pane > .tab-header-area {
-  -fx-padding: 0 12 0 12;
-}
-
-.tab-pane > .tab-header-area > .tab-header-background {
-  -fx-background-color: -astraea-border, -astraea-surface;
-  -fx-background-insets: 0, 0 0 1 0;
-}
-
-.tab-pane > .tab-header-area > .headers-region > .tab {
-  -fx-background-color: transparent;
-  -fx-background-insets: 0;
-  -fx-background-radius: 0;
-  -fx-padding: 0 16 0 16;
-}
-
-.tab-pane > .tab-header-area > .headers-region > .tab > .tab-container > .tab-label {
-  -fx-text-fill: -astraea-muted;
-}
-
-.tab-pane > .tab-header-area > .headers-region > .tab:hover > .tab-container > .tab-label {
-  -fx-text-fill: -astraea-text;
-}
-
-.tab-pane > .tab-header-area > .headers-region > .tab:selected {
-  -fx-background-color: -astraea-accent, -astraea-surface;
-  -fx-background-insets: 0, 0 0 3 0;
-}
-
-.tab-pane > .tab-header-area > .headers-region > .tab:selected > .tab-container > .tab-label {
-  -fx-text-fill: -astraea-accent;
-}
-
-.tab-pane:focused > .tab-header-area > .headers-region > .tab:selected .focus-indicator {
-  -fx-border-color: transparent;
-}
-
-/* the tabs listing tables are put under the table */
-.tab-pane:bottom > .tab-header-area > .tab-header-background {
-  -fx-background-insets: 0, 1 0 0 0;
-}
-
-.tab-pane:bottom > .tab-header-area > .headers-region > .tab:selected {
-  -fx-background-insets: 0, 3 0 0 0;
-}
+/* The theme is provided by AtlantaFX, and this file has only the styles specific to Astraea. */
 
 /* ---------------------------------[sidebar]--------------------------------- */
 .sidebar {
-  -fx-background-color: -astraea-nav;
+  -fx-background-color: -color-border-muted, -color-bg-inset;
+  -fx-background-insets: 0, 0 1 0 0;
   -fx-pref-width: 168px;
   -fx-min-width: 168px;
-  -fx-padding: 0 0 12 0;
+  -fx-padding: 0 1 12 0;
 }
 
 .sidebar > .sidebar-title {
-  -fx-text-fill: #ffffff;
+  -fx-text-fill: -color-fg-default;
   -fx-font-size: 18px;
   -fx-font-weight: bold;
   -fx-padding: 20 20 16 20;
@@ -108,51 +37,33 @@
   -fx-background-color: transparent;
   -fx-background-insets: 0;
   -fx-background-radius: 0;
-  -fx-text-fill: #9ca3af;
+  -fx-border-width: 0;
+  -fx-text-fill: -color-fg-muted;
   -fx-font-size: 14px;
   -fx-padding: 10 20 10 20;
   -fx-cursor: hand;
 }
 
 .sidebar > .toggle-button:hover {
-  -fx-background-color: #1f2937;
-  -fx-text-fill: #ffffff;
+  -fx-background-color: -color-bg-subtle;
+  -fx-text-fill: -color-fg-default;
 }
 
-.sidebar > .toggle-button:selected {
-  -fx-background-color: -astraea-accent, #1f2937;
+.sidebar > .toggle-button:selected,
+.sidebar > .toggle-button:selected:hover,
+.sidebar > .toggle-button:selected:focused {
+  -fx-background-color: -color-accent-emphasis, -color-accent-subtle;
   -fx-background-insets: 0, 0 0 0 3;
-  -fx-text-fill: #ffffff;
+  -fx-text-fill: -color-fg-default;
 }
 
-/* ---------------------------------[inputs]---------------------------------- */
-.label {
-  -fx-text-fill: -astraea-text;
-}
-
+/* ---------------------------------[content]--------------------------------- */
 .required-label {
   -fx-font-weight: bold;
 }
 
-.text-field,
-.text-area,
-.combo-box {
-  -fx-background-color: -astraea-border, -astraea-surface;
-  -fx-background-insets: 0, 1;
-  -fx-background-radius: 6, 5;
-}
-
-.text-field:focused,
-.text-area:focused,
-.combo-box:focused {
-  -fx-background-color: -astraea-accent, -astraea-surface;
-  -fx-background-insets: 0, 2;
-}
-
 .text-field {
-  -fx-padding: 7 10 7 10;
   -fx-pref-column-count: 26;
-  -fx-prompt-text-fill: #9ca3af;
 }
 
 .text-area {
@@ -161,99 +72,7 @@
   -fx-font-size: 12px;
 }
 
-.text-area .content {
-  -fx-background-color: transparent;
-  -fx-padding: 8 10 8 10;
-}
-
-.combo-box > .list-cell {
-  -fx-padding: 6 8 6 10;
-}
-
-.button {
-  -fx-background-color: -astraea-accent;
-  -fx-background-insets: 0;
-  -fx-background-radius: 6;
-  -fx-text-fill: #ffffff;
-  -fx-font-weight: bold;
-  -fx-padding: 8 24 8 24;
-  -fx-cursor: hand;
-}
-
-.button:hover {
-  -fx-background-color: -astraea-accent-dark;
-}
-
-.button:pressed {
-  -fx-background-color: #1e40af;
-}
-
-.button:disabled {
-  -fx-opacity: 0.45;
-}
-
-.check-box,
-.radio-button {
-  -fx-text-fill: -astraea-text;
-}
-
-/* ----------------------------------[table]---------------------------------- */
-.table-view {
-  -fx-background-color: -astraea-border, -astraea-surface;
-  -fx-background-insets: 0, 1;
-  -fx-padding: 1;
-}
-
-.table-view .column-header-background {
-  -fx-background-color: #e5e7eb;
-}
-
-.table-view .column-header,
-.table-view .filler {
-  -fx-background-color: transparent;
-  -fx-border-color: transparent -astraea-border -astraea-border transparent;
-  -fx-border-width: 0 1 1 0;
-  -fx-size: 32px;
-}
-
-.table-view .column-header .label {
-  -fx-font-weight: bold;
-  -fx-text-fill: #374151;
-  -fx-alignment: center-left;
-  -fx-padding: 0 8 0 8;
-}
-
-.table-row-cell {
-  -fx-background-color: -astraea-surface;
-  -fx-cell-size: 30px;
-}
-
-.table-row-cell:odd {
-  -fx-background-color: #f9fafb;
-}
-
-.table-cell {
-  -fx-border-color: transparent;
-  -fx-alignment: center-left;
-  -fx-padding: 0 8 0 8;
-  -fx-text-fill: -astraea-text;
-}
-
-.table-view:focused .table-cell:selected,
-.table-view .table-cell:selected {
-  -fx-background-color: -astraea-accent-light;
-  -fx-text-fill: -astraea-text;
-}
-
 .total-label {
-  -fx-text-fill: -astraea-muted;
+  -fx-text-fill: -color-fg-muted;
   -fx-padding: 6 2 0 2;
-}
-
-.tooltip {
-  -fx-background-color: -astraea-nav;
-  -fx-text-fill: #ffffff;
-  -fx-background-radius: 6;
-  -fx-padding: 8 10 8 10;
-  -fx-font-size: 12px;
 }

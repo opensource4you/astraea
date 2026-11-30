@@ -20,18 +20,20 @@ ext {
     libs = [:]
 }
 versions += [
+        atlantafx        : project.properties['atlantafx.version'] ?: "3.0.0",
         "commons-io"     : project.properties['commons-io.version'] ?: "2.15.1",
         jackson          : project.properties['jackson.version'] ?: "2.16.2",
         junit            : project.properties['junit.version'] ?: "5.10.2",
         "junit-platform" : project.properties['junit-platform.version'] ?: "1.10.2",
         kafka            : project.properties['kafka.version'] ?: "4.2.0",
-        mockito          : project.properties['mockito.version'] ?: "5.11.0",
+        mockito          : project.properties['mockito.version'] ?: "5.20.0",
         "mockito-inline" : project.properties['mockito-inline.version'] ?: "5.2.0",
         protobuf         : project.properties['protobuf.version'] ?: "3.22.2",
         slf4j            : project.properties['slf4j.version'] ?: "2.0.12",
 ]
 
 libs += [
+        atlantafx                 : "io.github.mkpaz:atlantafx-base:${versions["atlantafx"]}",
         "commons-io"              : "commons-io:commons-io:${versions["commons-io"]}",
         "jackson-datatype-jdk8"   : "com.fasterxml.jackson.datatype:jackson-datatype-jdk8:${versions["jackson"]}",
         junit                     : "org.junit.jupiter:junit-jupiter:${versions["junit"]}",

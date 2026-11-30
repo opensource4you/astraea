@@ -51,7 +51,7 @@ jobs:
       - uses: actions/setup-java@v5
         with:
           distribution: temurin
-          java-version: 21
+          java-version: 25
       - name: build
         run: |
           # retry once since the plugin portal is flaky
@@ -105,5 +105,5 @@ jobs:
         run: |
           git push -f origin "$GITHUB_SHA:refs/tags/snapshot"
           gh release create snapshot --prerelease --title "Snapshot" --notes "" || true
-          gh release edit snapshot --notes "Built from $GITHUB_SHA. The tar.gz/zip is the application launched by double-click. The jar is run by \`java -jar\` (Java 17+)."
+          gh release edit snapshot --notes "Built from $GITHUB_SHA. The tar.gz/zip is the application launched by double-click. The jar is run by \`java -jar\` (Java 25+)."
           gh release upload snapshot astraea-gui-* --clobber

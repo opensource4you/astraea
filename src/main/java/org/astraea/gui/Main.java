@@ -16,6 +16,7 @@
  */
 package org.astraea.gui;
 
+import atlantafx.base.theme.PrimerDark;
 import java.util.Optional;
 import javafx.application.Application;
 import javafx.scene.Scene;
@@ -51,6 +52,7 @@ public class Main {
 
     @Override
     public void start(Stage stage) {
+      Application.setUserAgentStylesheet(new PrimerDark().getUserAgentStylesheet());
       context.stage(stage);
       stage.setTitle("Astraea");
       stage.setHeight(900);

@@ -22,7 +22,10 @@ import javafx.scene.Node;
 public interface Click {
 
   static Click of(String name) {
-    return of(new javafx.scene.control.Button(name));
+    var button = new javafx.scene.control.Button(name);
+    // the style defined by AtlantaFX
+    button.getStyleClass().add("accent");
+    return of(button);
   }
 
   static Click disabled(String name) {

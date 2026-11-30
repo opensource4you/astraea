@@ -30,12 +30,12 @@ repositories {
 }
 
 java {
-    sourceCompatibility = 17
-    targetCompatibility = 17
+    sourceCompatibility = 25
+    targetCompatibility = 25
 }
 
 javafx {
-    version = "21"
+    version = "27"
     modules = ['javafx.controls']
 }
 
@@ -59,6 +59,7 @@ dependencies {
     // we don't use slf4j actually, and it is used by kafka so we swallow the log.
     implementation libs["slf4j-nop"]
     implementation libs["protobuf-java"]
+    implementation libs["atlantafx"]
     // the following dependencies are used by the embedded cluster (see org.astraea.it)
     implementation libs["kafka-core"]
     implementation libs["kafka-server-common"]
