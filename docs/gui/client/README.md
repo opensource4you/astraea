@@ -10,6 +10,9 @@
 
 ## consumer
 `consumer` 提供您查詢 consumer 的資訊
+* consumer group 與 share group 列在同一張表，可用 `type` 欄位區分
+* 尚未提交 offset 的 partition 不會顯示 `lag`
+* `group` 頁面提供每個 group 的成員數與總 `lag`
 * 可以透過搜尋欄，增加查詢條件（支援Regex) 
 ![client_consumer](client_consumer.png)
 

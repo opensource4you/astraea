@@ -27,6 +27,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.CompletableFuture;
+import java.util.function.Function;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 import javafx.geometry.Side;
@@ -53,21 +54,49 @@ public class ClientNode {
   private static final String LINE_LIMIT_KEY = "lines";
   private static final String GROUP_NAME_KEY = "group";
 
-  static List<Map<String, Object>> groupResult(List<ConsumerGroup> cgs, List<ShareGroup> sgs) {
+  /**
+   * @return the lag of partition, or empty if the group has no progress on the partition. The
+   *     unknown lag must not be counted, since it is not equal to "consume nothing".
+   */
+  private static Optional<Long> lag(
+      Map<TopicPartition, Long> progress,
+      Map<TopicPartition, Partition> partitions,
+      TopicPartition tp) {
+    return Optional.ofNullable(progress.get(tp))
+        .flatMap(
+            offset ->
+                Optional.ofNullable(partitions.get(tp))
+                    .map(p -> Math.max(0, p.latestOffset() - offset)));
+  }
+
+  private static Optional<Long> totalLag(
+      Map<TopicPartition, Long> progress, Map<TopicPartition, Partition> partitions) {
+    var lags =
+        progress.keySet().stream().flatMap(tp -> lag(progress, partitions, tp).stream()).toList();
+    return lags.isEmpty()
+        ? Optional.empty()
+        : Optional.of(lags.stream().mapToLong(Long::longValue).sum());
+  }
+
+  private static Map<TopicPartition, Partition> index(List<Partition> partitions) {
+    return partitions.stream()
+        .collect(Collectors.toMap(Partition::topicPartition, p -> p, (l, r) -> l));
+  }
+
+  static List<Map<String, Object>> groupResult(
+      List<ConsumerGroup> cgs, List<ShareGroup> sgs, List<Partition> partitions) {
+    var pts = index(partitions);
     var result = new ArrayList<Map<String, Object>>();
     cgs.forEach(
         cg -> {
           var r = new LinkedHashMap<String, Object>();
           r.put(GROUP_NAME_KEY, cg.groupId());
           r.put("type", cg.type());
-          r.put("assignor", cg.assignor());
           r.put("state", cg.state());
+          r.put("members", cg.assignment().size());
+          totalLag(cg.consumeProgress(), pts).ifPresent(lag -> r.put("lag", lag));
+          r.put("assignor", cg.assignor());
           r.put("coordinator", cg.coordinatorId());
-          r.put(
-              "members",
-              cg.assignment().keySet().stream()
-                  .map(ConsumerMember::memberId)
-                  .collect(Collectors.joining(",")));
           result.add(r);
         });
     sgs.forEach(
@@ -76,99 +105,93 @@ public class ClientNode {
           r.put(GROUP_NAME_KEY, sg.groupId());
           r.put("type", GroupType.SHARE.name());
           r.put("state", sg.state());
+          r.put("members", sg.assignment().size());
+          totalLag(sg.consumeProgress(), pts).ifPresent(lag -> r.put("lag", lag));
           r.put("coordinator", sg.coordinatorId());
-          r.put(
-              "members",
-              sg.assignment().keySet().stream()
-                  .map(ShareMember::memberId)
-                  .collect(Collectors.joining(",")));
           result.add(r);
         });
     return result;
   }
 
-  static List<Map<String, Object>> shareResult(List<ShareGroup> cgs, List<Partition> partitions) {
-    var pts = partitions.stream().collect(Collectors.groupingBy(Partition::topicPartition));
-    return cgs.stream()
-        .flatMap(
-            cg ->
-                cg.assignment().values().stream()
-                    .flatMap(Collection::stream)
-                    .distinct()
-                    .map(
-                        tp -> {
-                          var result = new LinkedHashMap<String, Object>();
-                          result.put("group", cg.groupId());
-                          result.put("topic", tp.topic());
-                          result.put("partition", tp.partition());
-                          Optional.ofNullable(cg.consumeProgress().get(tp))
-                              .ifPresent(offset -> result.put("offset", offset));
-                          result.put(
-                              "lag",
-                              pts.get(tp).get(0).latestOffset()
-                                  - Optional.ofNullable(cg.consumeProgress().get(tp)).orElse(0L));
-                          var ms =
-                              cg.assignment().entrySet().stream()
-                                  .filter(e -> e.getValue().contains(tp))
-                                  .map(Map.Entry::getKey)
-                                  .toList();
-                          result.put(
-                              "client host",
-                              ms.stream().map(ShareMember::host).collect(Collectors.joining(",")));
-                          result.put(
-                              "client id",
-                              ms.stream()
-                                  .map(ShareMember::clientId)
-                                  .collect(Collectors.joining(",")));
-                          result.put(
-                              "member id",
-                              ms.stream()
-                                  .map(ShareMember::memberId)
-                                  .collect(Collectors.joining(",")));
-                          return result;
-                        }))
-        .collect(Collectors.toList());
+  /**
+   * @return the progress and the owner of each partition used by groups. The share groups are
+   *     listed with the consumer groups, and they can be distinguished by "type".
+   */
+  static List<Map<String, Object>> consumerResult(
+      List<ConsumerGroup> cgs, List<ShareGroup> sgs, List<Partition> partitions) {
+    var pts = index(partitions);
+    var consumers =
+        cgs.stream()
+            .flatMap(
+                cg ->
+                    Stream.concat(
+                            cg.consumeProgress().keySet().stream(),
+                            cg.assignment().values().stream().flatMap(Collection::stream))
+                        .distinct()
+                        .map(
+                            tp -> {
+                              var ms =
+                                  cg.assignment().entrySet().stream()
+                                      .filter(e -> e.getValue().contains(tp))
+                                      .map(Map.Entry::getKey)
+                                      .toList();
+                              var result =
+                                  row(cg.groupId(), cg.type(), tp, cg.consumeProgress(), pts);
+                              result.put("client host", join(ms, ConsumerMember::host));
+                              result.put("client id", join(ms, ConsumerMember::clientId));
+                              result.put("member id", join(ms, ConsumerMember::memberId));
+                              var instanceIds = join(ms, m -> m.groupInstanceId().orElse(""));
+                              if (!instanceIds.isEmpty()) result.put("instance id", instanceIds);
+                              return result;
+                            }));
+    var shares =
+        sgs.stream()
+            .flatMap(
+                sg ->
+                    Stream.concat(
+                            sg.consumeProgress().keySet().stream(),
+                            sg.assignment().values().stream().flatMap(Collection::stream))
+                        .distinct()
+                        .map(
+                            tp -> {
+                              var ms =
+                                  sg.assignment().entrySet().stream()
+                                      .filter(e -> e.getValue().contains(tp))
+                                      .map(Map.Entry::getKey)
+                                      .toList();
+                              var result =
+                                  row(
+                                      sg.groupId(),
+                                      GroupType.SHARE.name(),
+                                      tp,
+                                      sg.consumeProgress(),
+                                      pts);
+                              result.put("client host", join(ms, ShareMember::host));
+                              result.put("client id", join(ms, ShareMember::clientId));
+                              result.put("member id", join(ms, ShareMember::memberId));
+                              return result;
+                            }));
+    return Stream.concat(consumers, shares).collect(Collectors.toList());
   }
 
-  static List<Map<String, Object>> consumerResult(
-      List<ConsumerGroup> cgs, List<Partition> partitions) {
-    var pts = partitions.stream().collect(Collectors.groupingBy(Partition::topicPartition));
-    return cgs.stream()
-        .flatMap(
-            cg ->
-                Stream.concat(
-                        cg.consumeProgress().keySet().stream(),
-                        cg.assignment().values().stream().flatMap(Collection::stream))
-                    .distinct()
-                    .map(
-                        tp -> {
-                          var result = new LinkedHashMap<String, Object>();
-                          result.put("group", cg.groupId());
-                          result.put("type", cg.type());
-                          result.put("topic", tp.topic());
-                          result.put("partition", tp.partition());
-                          Optional.ofNullable(cg.consumeProgress().get(tp))
-                              .ifPresent(offset -> result.put("offset", offset));
-                          result.put(
-                              "lag",
-                              pts.get(tp).get(0).latestOffset()
-                                  - Optional.ofNullable(cg.consumeProgress().get(tp)).orElse(0L));
-                          cg.assignment().entrySet().stream()
-                              .filter(e -> e.getValue().contains(tp))
-                              .map(Map.Entry::getKey)
-                              .forEach(
-                                  consumerMember -> {
-                                    result.put("client host", consumerMember.host());
-                                    result.put("client id", consumerMember.clientId());
-                                    result.put("member id", consumerMember.memberId());
-                                    consumerMember
-                                        .groupInstanceId()
-                                        .ifPresent(
-                                            instanceId -> result.put("instance id", instanceId));
-                                  });
-                          return result;
-                        }))
-        .collect(Collectors.toList());
+  private static Map<String, Object> row(
+      String group,
+      String type,
+      TopicPartition tp,
+      Map<TopicPartition, Long> progress,
+      Map<TopicPartition, Partition> partitions) {
+    var result = new LinkedHashMap<String, Object>();
+    result.put("group", group);
+    result.put("type", type);
+    result.put("topic", tp.topic());
+    result.put("partition", tp.partition());
+    Optional.ofNullable(progress.get(tp)).ifPresent(offset -> result.put("offset", offset));
+    lag(progress, partitions, tp).ifPresent(lag -> result.put("lag", lag));
+    return result;
+  }
+
+  private static <T> String join(List<T> members, Function<T, String> field) {
+    return members.stream().map(field).filter(s -> !s.isEmpty()).collect(Collectors.joining(","));
   }
 
   private static Node groupNode(Context context) {
@@ -184,6 +207,10 @@ public class ClientNode {
                             .consumerGroupIds()
                             .thenCompose(context.admin()::consumerGroups),
                         context.admin().shareGroupIds().thenCompose(context.admin()::shareGroups),
+                        context
+                            .admin()
+                            .topicNames(true)
+                            .thenCompose(names -> context.admin().partitions(names)),
                         ClientNode::groupResult))
             .build();
     var secondPart =
@@ -224,28 +251,12 @@ public class ClientNode {
                             .admin()
                             .consumerGroupIds()
                             .thenCompose(context.admin()::consumerGroups),
-                        context
-                            .admin()
-                            .topicNames(true)
-                            .thenCompose(names -> context.admin().partitions(names)),
-                        ClientNode::consumerResult))
-            .build();
-    return PaneBuilder.of().firstPart(firstPart).build();
-  }
-
-  private static Node shareNode(Context context) {
-    var firstPart =
-        FirstPart.builder()
-            .clickName("REFRESH")
-            .tableRefresher(
-                (argument, logger) ->
-                    FutureUtils.combine(
                         context.admin().shareGroupIds().thenCompose(context.admin()::shareGroups),
                         context
                             .admin()
                             .topicNames(true)
                             .thenCompose(names -> context.admin().partitions(names)),
-                        ClientNode::shareResult))
+                        ClientNode::consumerResult))
             .build();
     return PaneBuilder.of().firstPart(firstPart).build();
   }
@@ -332,7 +343,6 @@ public class ClientNode {
             MapUtils.of(
                 "group", groupNode(context),
                 "consumer", consumerNode(context),
-                "share", shareNode(context),
                 "producer", producerNode(context),
                 "transaction", transactionNode(context)))
         .node();

@@ -63,12 +63,21 @@ public class ClientNodeTest {
       var ps = admin.partitions(Set.of(topic)).toCompletableFuture().join();
       Assertions.assertEquals(1, ps.size());
 
-      var result = ClientNode.consumerResult(cgs, ps);
+      var result = ClientNode.consumerResult(cgs, List.of(), ps);
       Assertions.assertEquals(1, result.size(), "result: " + result);
       Assertions.assertEquals(group, result.get(0).get("group"));
       Assertions.assertEquals(topic, result.get(0).get("topic"));
 
-      var groupResult = ClientNode.groupResult(cgs, List.of());
+      Assertions.assertNotNull(result.get(0).get("type"));
+      Assertions.assertNotNull(result.get(0).get("member id"));
+      // the lag is unknown if the group commits nothing
+      Assertions.assertEquals(
+          result.get(0).containsKey("offset"), result.get(0).containsKey("lag"));
+
+      var groupResult = ClientNode.groupResult(cgs, List.of(), ps);
+      Assertions.assertEquals(1, groupResult.get(0).get("members"));
+      Assertions.assertEquals(
+          result.get(0).containsKey("lag"), groupResult.get(0).containsKey("lag"));
       Assertions.assertEquals(1, groupResult.size(), "result: " + groupResult);
       Assertions.assertNotNull(groupResult.get(0).get("assignor"));
       Assertions.assertNotNull(groupResult.get(0).get("state"));
