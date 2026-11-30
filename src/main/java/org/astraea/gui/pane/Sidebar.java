@@ -25,9 +25,26 @@ import javafx.scene.control.ToggleButton;
 import javafx.scene.control.ToggleGroup;
 import javafx.scene.layout.BorderPane;
 import javafx.scene.layout.VBox;
+import org.kordamp.ikonli.Ikon;
+import org.kordamp.ikonli.feather.Feather;
+import org.kordamp.ikonli.javafx.FontIcon;
 
 /** The main navigation. The items are listed on the left side, and the selected one is shown. */
 public final class Sidebar {
+
+  /** the icons of known items. The item without icon shows the text only. */
+  private static final Map<String, Ikon> ICONS =
+      Map.of(
+          "cluster", Feather.SHARE_2,
+          "broker", Feather.SERVER,
+          "quorum", Feather.USERS,
+          "feature", Feather.FLAG,
+          "topic", Feather.LAYERS,
+          "client", Feather.MONITOR,
+          "connector", Feather.LINK,
+          "quota", Feather.SLIDERS,
+          "health", Feather.ACTIVITY,
+          "about", Feather.INFO);
 
   public static Parent of(String title, Map<String, ? extends Node> nodes) {
     if (nodes.isEmpty()) throw new IllegalArgumentException("empty node!!!");
@@ -43,6 +60,11 @@ public final class Sidebar {
           item.setToggleGroup(group);
           item.setMaxWidth(Double.MAX_VALUE);
           item.setAlignment(Pos.CENTER_LEFT);
+          var icon = ICONS.get(name);
+          if (icon != null) {
+            item.setGraphic(new FontIcon(icon));
+            item.setGraphicTextGap(12);
+          }
           item.setOnAction(
               ignored -> {
                 // clicking the selected item must not unselect it

@@ -18,6 +18,8 @@ package org.astraea.gui.button;
 
 import javafx.application.Platform;
 import javafx.scene.Node;
+import org.kordamp.ikonli.feather.Feather;
+import org.kordamp.ikonli.javafx.FontIcon;
 
 public interface Click {
 
@@ -25,6 +27,7 @@ public interface Click {
     var button = new javafx.scene.control.Button(name);
     // the style defined by AtlantaFX
     button.getStyleClass().add("accent");
+    if (name.equals("REFRESH")) button.setGraphic(new FontIcon(Feather.REFRESH_CW));
     return of(button);
   }
 

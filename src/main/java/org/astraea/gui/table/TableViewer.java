@@ -56,6 +56,8 @@ import javafx.util.Duration;
 import org.astraea.common.MapUtils;
 import org.astraea.gui.Query;
 import org.astraea.gui.pane.Slide;
+import org.kordamp.ikonli.feather.Feather;
+import org.kordamp.ikonli.javafx.FontIcon;
 
 public interface TableViewer {
 
@@ -211,6 +213,7 @@ public interface TableViewer {
     clear.getStyleClass().add("query-clear");
     clear.setOnMouseClicked(ignored -> queryField.clear());
     clear.visibleProperty().bind(queryField.textProperty().isNotEmpty());
+    queryField.setLeft(new FontIcon(Feather.SEARCH));
     queryField.setRight(clear);
     Supplier<Query> querySupplier = () -> enableQuery ? Query.of(queryField.getText()) : Query.ALL;
     var totalLabel = new Label();

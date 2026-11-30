@@ -22,6 +22,7 @@ ext {
 versions += [
         atlantafx        : project.properties['atlantafx.version'] ?: "3.0.0",
         "commons-io"     : project.properties['commons-io.version'] ?: "2.15.1",
+        ikonli           : project.properties['ikonli.version'] ?: "12.4.0",
         jackson          : project.properties['jackson.version'] ?: "2.16.2",
         junit            : project.properties['junit.version'] ?: "5.10.2",
         "junit-platform" : project.properties['junit-platform.version'] ?: "1.10.2",
@@ -35,6 +36,8 @@ versions += [
 libs += [
         atlantafx                 : "io.github.mkpaz:atlantafx-base:${versions["atlantafx"]}",
         "commons-io"              : "commons-io:commons-io:${versions["commons-io"]}",
+        "ikonli-feather"          : "org.kordamp.ikonli:ikonli-feather-pack:${versions["ikonli"]}",
+        "ikonli-javafx"           : "org.kordamp.ikonli:ikonli-javafx:${versions["ikonli"]}",
         "jackson-datatype-jdk8"   : "com.fasterxml.jackson.datatype:jackson-datatype-jdk8:${versions["jackson"]}",
         junit                     : "org.junit.jupiter:junit-jupiter:${versions["junit"]}",
         "junit-platform-launcher" : "org.junit.platform:junit-platform-launcher:${versions["junit-platform"]}",

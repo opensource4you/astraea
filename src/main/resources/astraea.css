@@ -57,6 +57,16 @@
   -fx-text-fill: -color-fg-default;
 }
 
+.sidebar > .toggle-button .ikonli-font-icon {
+  -fx-icon-color: -color-fg-muted;
+  -fx-icon-size: 16px;
+}
+
+.sidebar > .toggle-button:hover .ikonli-font-icon,
+.sidebar > .toggle-button:selected .ikonli-font-icon {
+  -fx-icon-color: -color-fg-default;
+}
+
 /* ---------------------------------[content]--------------------------------- */
 .required-label {
   -fx-font-weight: bold;
