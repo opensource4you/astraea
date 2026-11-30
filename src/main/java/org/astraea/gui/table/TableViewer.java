@@ -19,6 +19,7 @@ package org.astraea.gui.table;
 import atlantafx.base.controls.CustomTextField;
 import java.util.Collection;
 import java.util.Comparator;
+import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
@@ -33,8 +34,10 @@ import javafx.animation.PauseTransition;
 import javafx.application.Platform;
 import javafx.beans.property.ReadOnlyObjectWrapper;
 import javafx.event.EventHandler;
+import javafx.geometry.Pos;
 import javafx.geometry.Side;
 import javafx.scene.Node;
+import javafx.scene.control.Button;
 import javafx.scene.control.Label;
 import javafx.scene.control.TableColumn;
 import javafx.scene.control.TableView;
@@ -46,6 +49,9 @@ import javafx.scene.input.KeyCodeCombination;
 import javafx.scene.input.KeyCombination;
 import javafx.scene.input.KeyEvent;
 import javafx.scene.layout.BorderPane;
+import javafx.scene.layout.HBox;
+import javafx.scene.layout.Priority;
+import javafx.scene.layout.Region;
 import javafx.util.Duration;
 import org.astraea.common.MapUtils;
 import org.astraea.gui.Query;
@@ -76,6 +82,44 @@ public interface TableViewer {
         topic=            the value is empty
       conditions are combined by && and ||\
       """;
+
+  /**
+   * @return true if the table has many columns but few rows. Such table is hard to read since users
+   *     have to scroll it horizontally
+   */
+  private static boolean wide(List<Map<String, Object>> rows) {
+    return rows.size() <= 5 && rows.stream().anyMatch(row -> row.size() > 15);
+  }
+
+  /**
+   * switch the rows and the columns. Each column of origin table becomes a row, and each row of
+   * origin table becomes a column.
+   */
+  private static List<Map<String, Object>> rotated(List<Map<String, Object>> rows) {
+    var keys =
+        rows.stream()
+            .flatMap(row -> row.keySet().stream())
+            .collect(Collectors.toCollection(LinkedHashSet::new));
+    if (keys.isEmpty()) return rows;
+    // the first column is the name of row, so it is used to name the new columns
+    var first = keys.iterator().next();
+    var names = rows.stream().map(row -> first + "=" + row.get(first)).toList();
+    var unique = rows.size() > 1 && Set.copyOf(names).size() == names.size();
+    return keys.stream()
+        .map(
+            key -> {
+              var result = new LinkedHashMap<String, Object>();
+              result.put("name", key);
+              for (var index = 0; index != rows.size(); ++index) {
+                var value = rows.get(index).get(key);
+                result.put(
+                    rows.size() == 1 ? "value" : unique ? names.get(index) : "value " + index,
+                    value == null ? "" : value);
+              }
+              return (Map<String, Object>) result;
+            })
+        .toList();
+  }
 
   private static String summary(int filtered, int total) {
     return filtered == total ? "total: " + total : filtered + " / " + total;
@@ -171,14 +215,29 @@ public interface TableViewer {
     Supplier<Query> querySupplier = () -> enableQuery ? Query.of(queryField.getText()) : Query.ALL;
     var totalLabel = new Label();
     totalLabel.getStyleClass().add("total-label");
+    var rotateButton = new Button("rotate");
+    rotateButton.getStyleClass().add("flat");
+    rotateButton.setTooltip(new Tooltip("switch the rows and the columns of table"));
+    var spacer = new Region();
+    HBox.setHgrow(spacer, Priority.ALWAYS);
+    var bottom = new HBox(totalLabel, spacer, rotateButton);
+    bottom.setAlignment(Pos.CENTER_LEFT);
     var borderPane = new BorderPane();
-    borderPane.setBottom(totalLabel);
+    borderPane.setBottom(bottom);
     Consumer<String> updateTotal = text -> Platform.runLater(() -> totalLabel.setText(text));
     return new TableViewer() {
 
       private volatile Slide<TableView<Map<String, Object>>> slide;
       private volatile Map<String, List<Map<String, Object>>> allData = Map.of();
       private volatile Map<String, List<Map<String, Object>>> allFilteredData = Map.of();
+
+      // the data shown by tables. It is different from the origin data if the table is rotated
+      private volatile Map<String, List<Map<String, Object>>> displaySource = Map.of();
+      private volatile Map<String, List<Map<String, Object>>> displayData = Map.of();
+
+      // null means the wide table gets rotated automatically
+      private volatile Boolean rotation = null;
+      private volatile boolean rotated = false;
 
       private volatile Map<String, String> tips = Map.of();
 
@@ -189,11 +248,40 @@ public interface TableViewer {
         var pause = new PauseTransition(Duration.millis(200));
         pause.setOnFinished(ignored -> refresh());
         queryField.textProperty().addListener((o, previous, now) -> pause.playFromStart());
+        rotateButton.setOnAction(
+            ignored -> {
+              rotation = !rotated;
+              refresh();
+            });
       }
 
-      private Map<String, List<Map<String, Object>>> filter(Query query) {
-        Map<String, List<Map<String, Object>>> result =
+      private boolean rotate(List<Map<String, Object>> rows) {
+        var current = rotation;
+        return current == null ? wide(rows) : current;
+      }
+
+      private void update(Query query) {
+        rotated = allData.values().stream().anyMatch(this::rotate);
+        displaySource =
             allData.entrySet().stream()
+                .collect(
+                    MapUtils.toLinkedHashMap(
+                        Map.Entry::getKey,
+                        e -> rotate(e.getValue()) ? rotated(e.getValue()) : e.getValue()));
+        displayData = filter(displaySource, query);
+        // the action is applied to the origin rows, and the rotated table can't filter them
+        allFilteredData =
+            allData.entrySet().stream()
+                .collect(
+                    MapUtils.toLinkedHashMap(
+                        Map.Entry::getKey,
+                        e -> rotate(e.getValue()) ? e.getValue() : displayData.get(e.getKey())));
+      }
+
+      private Map<String, List<Map<String, Object>>> filter(
+          Map<String, List<Map<String, Object>>> data, Query query) {
+        Map<String, List<Map<String, Object>>> result =
+            data.entrySet().stream()
                 .collect(
                     MapUtils.toLinkedHashMap(
                         Map.Entry::getKey,
@@ -224,15 +312,15 @@ public interface TableViewer {
         if (allData.isEmpty()) return;
         try {
           var query = querySupplier.get();
-          allFilteredData = filter(query);
+          update(query);
           validQuery = query;
         } catch (RuntimeException e) {
           // the query is incomplete, so the previous one is still used
-          allFilteredData = filter(validQuery);
+          update(validQuery);
         }
 
         var allTables =
-            allFilteredData.keySet().stream()
+            displayData.keySet().stream()
                 .collect(
                     MapUtils.toLinkedHashMap(
                         Function.identity(),
@@ -241,7 +329,9 @@ public interface TableViewer {
                           table.getSelectionModel().setCellSelectionEnabled(true);
                           table.setOnKeyPressed(new CopyableEvent());
                           table.setPlaceholder(new Label("no matching rows"));
-                          var filteredData = allFilteredData.get(name);
+                          // users can hide the columns by the menu
+                          table.setTableMenuButtonVisible(true);
+                          var filteredData = displayData.get(name);
                           var sortName =
                               table.getSortOrder().isEmpty()
                                   ? filteredData.isEmpty() || filteredData.get(0).isEmpty()
@@ -254,7 +344,7 @@ public interface TableViewer {
                                   : table.getSortOrder().get(0).getSortType();
                           // keep the columns even if no row matches
                           var columnSource =
-                              filteredData.isEmpty() ? allData.get(name) : filteredData;
+                              filteredData.isEmpty() ? displaySource.get(name) : filteredData;
                           var columns =
                               columnSource.stream()
                                   .map(Map::keySet)
@@ -293,6 +383,10 @@ public interface TableViewer {
                           Runnable updater =
                               () -> {
                                 table.getColumns().setAll(columns);
+                                // few columns can share the width to avoid horizontal scrolling
+                                if (columns.size() <= 6)
+                                  table.setColumnResizePolicy(
+                                      TableView.CONSTRAINED_RESIZE_POLICY_FLEX_LAST_COLUMN);
                                 table.getItems().setAll(filteredData);
                                 columns.stream()
                                     .filter(c -> sortName != null && c.getText().equals(sortName))
@@ -314,7 +408,7 @@ public interface TableViewer {
                 allTables,
                 (name, t) ->
                     updateTotal.accept(
-                        summary(allFilteredData.get(name).size(), allData.get(name).size())));
+                        summary(displayData.get(name).size(), displaySource.get(name).size())));
         Platform.runLater(() -> borderPane.setCenter(slide.node()));
       }
 
