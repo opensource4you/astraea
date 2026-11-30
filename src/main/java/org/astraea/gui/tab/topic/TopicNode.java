@@ -406,7 +406,10 @@ public class TopicNode {
                 "replica", ReplicaNode.of(context),
                 "config", configNode(context),
                 "metrics", metricsNode(context),
-                "create", createNode(context)))
+                "create", createNode(context),
+                "read", DataNode.readNode(context),
+                "write", DataNode.writeNode(context),
+                "import csv", DataNode.csvNode(context)))
         .node();
   }
 }
