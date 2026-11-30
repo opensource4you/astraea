@@ -27,7 +27,9 @@ import javafx.application.Platform;
 import javafx.geometry.Insets;
 import javafx.geometry.Pos;
 import javafx.scene.Node;
-import javafx.scene.control.CheckBox;
+import javafx.scene.control.Alert;
+import javafx.scene.control.Button;
+import javafx.scene.control.ButtonType;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.Pane;
 import javafx.scene.layout.Priority;
@@ -54,7 +56,7 @@ import org.astraea.gui.table.TableViewer;
  * -----------[table]----------- <br>
  * shown when there is data <br>
  * -----------[second part]----------- <br>
- * (optional) checkbox to enable, inputs, and button. shown when there is data <br>
+ * (optional) inputs and button. shown when there is data. It needs confirmation <br>
  * -----------[status]----------- <br>
  * shown when there is message <br>
  */
@@ -201,55 +203,77 @@ public class PaneBuilder {
         secondPart.textInputs().isEmpty()
             ? Optional.<MultiInput>empty()
             : Optional.of(MultiInput.of(secondPart.textInputs()));
-    var tableViewClick = Click.disabled(secondPart.buttonName());
-    var checkbox = new CheckBox("enable");
-    checkbox
-        .selectedProperty()
-        .addListener(
-            (observable, oldValue, newValue) -> {
-              if (checkbox.isSelected()) {
-                tableViewClick.enable();
-                multiInput.ifPresent(MultiInput::enable);
-              } else {
-                tableViewClick.disable();
-                multiInput.ifPresent(MultiInput::disable);
-              }
-            });
+    // the inputs may be created as disabled
+    multiInput.ifPresent(MultiInput::enable);
+    var tableViewClick = Click.of(secondPart.buttonName());
     tableViewClick.action(
         () -> {
           var items = tableViewer.filteredData();
           if (items.isEmpty()) return;
+          var invalidKeys = multiInput.map(MultiInput::invalidKeys).orElse(Set.of());
+          if (!invalidKeys.isEmpty()) {
+            status.text("please check fields: " + invalidKeys);
+            return;
+          }
           var text = multiInput.map(MultiInput::contents).orElse(Map.of());
           // the click for table view requires only user text inputs.
           var input = Argument.of(List.of(), text);
+          // the action changes all displayed rows, so users must know what they are doing
+          if (!confirm(secondPart.buttonName(), items, input)) return;
 
-          checkbox.setDisable(true);
-          checkbox.setSelected(false);
+          tableViewClick.disable();
           try {
-            var invalidKeys = multiInput.map(MultiInput::invalidKeys).orElse(Set.of());
-            if (!invalidKeys.isEmpty()) {
-              status.text("please check fields: " + invalidKeys);
-              return;
-            }
             secondPart
                 .action()
                 .apply(items, input, status::append)
                 .whenComplete(
                     (data, e) -> {
-                      checkbox.setDisable(false);
+                      tableViewClick.enable();
                       status.error(e);
                     });
           } catch (Exception e) {
-            checkbox.setDisable(false);
+            tableViewClick.enable();
             status.error(e);
           }
         });
 
     secondControl =
         multiInput
-            .map(m -> hbox(List.of(checkbox, m.node(), tableViewClick.node())))
-            .orElseGet(() -> hbox(List.of(checkbox, tableViewClick.node())));
+            .map(m -> hbox(List.of(m.node(), tableViewClick.node())))
+            .orElseGet(() -> hbox(List.of(tableViewClick.node())));
     return this;
+  }
+
+  /**
+   * @return true if users confirm to run the action on the rows
+   */
+  private boolean confirm(String action, List<Map<String, Object>> items, Argument input) {
+    var limit = 10;
+    // the first column is the name of row
+    var lines =
+        items.stream()
+            .limit(limit)
+            .map(
+                item ->
+                    item.entrySet().stream()
+                        .findFirst()
+                        .map(entry -> entry.getKey() + ": " + entry.getValue())
+                        .orElse(""))
+            .collect(Collectors.toList());
+    if (items.size() > limit) lines.add("... and " + (items.size() - limit) + " more");
+    if (!input.nonEmptyTexts().isEmpty()) lines.add("");
+    input.nonEmptyTexts().forEach((key, value) -> lines.add(key + " = " + value));
+
+    var alert = new Alert(Alert.AlertType.CONFIRMATION);
+    alert.initOwner(root.getScene().getWindow());
+    alert.setTitle(action);
+    alert.setHeaderText(
+        action + " the following " + items.size() + (items.size() == 1 ? " row?" : " rows?"));
+    alert.setContentText(String.join("\n", lines));
+    // the action can't be undone, so pressing ENTER must not run it
+    ((Button) alert.getDialogPane().lookupButton(ButtonType.OK)).setDefaultButton(false);
+    ((Button) alert.getDialogPane().lookupButton(ButtonType.CANCEL)).setDefaultButton(true);
+    return alert.showAndWait().filter(button -> button == ButtonType.OK).isPresent();
   }
 
   public Node build() {
