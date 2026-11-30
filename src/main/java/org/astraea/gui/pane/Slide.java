@@ -41,6 +41,7 @@ public interface Slide<T extends Node> {
       var entry = nodes.entrySet().iterator().next();
       pane.setCenter(entry.getValue());
       selectAction.accept(entry.getKey(), entry.getValue());
+      Shown.register(pane, () -> Shown.fire(entry.getValue()));
       return new Slide<>() {
         @Override
         public Parent node() {
@@ -85,7 +86,18 @@ public interface Slide<T extends Node> {
     // trigger the update when selected tab is changed
     pane.getSelectionModel()
         .selectedItemProperty()
-        .addListener((ov, previous, now) -> triggerAction.accept(now.getText()));
+        .addListener(
+            (ov, previous, now) -> {
+              triggerAction.accept(now.getText());
+              Shown.fire(now.getContent());
+            });
+    // the selected tab is displayed when this pane is displayed
+    Shown.register(
+        pane,
+        () -> {
+          var selected = pane.getSelectionModel().getSelectedItem();
+          if (selected != null) Shown.fire(selected.getContent());
+        });
     return new Slide<>() {
 
       @Override

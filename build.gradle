@@ -49,7 +49,9 @@ base {
 
 jar {
     manifest {
-        attributes 'Main-Class': 'org.astraea.gui.Main'
+        attributes 'Main-Class': 'org.astraea.gui.Main',
+                // JavaFX loads the native libraries
+                'Enable-Native-Access': 'ALL-UNNAMED'
     }
 }
 
@@ -141,14 +143,9 @@ tasks.named('test') {
 }
 
 private String exec(String[] args) {
-    def stdout = new ByteArrayOutputStream()
-    exec {
-        commandLine args
-        standardOutput = stdout
-    }
     // If the shell is wrapped by cygwin, the line separator is changed to \n...
     // Hence, checking the separator manually is more suitable in this case
-    def s = stdout.toString()
+    def s = providers.exec { commandLine args }.standardOutput.asText.get()
     if (s.contains("\r\n")) return s.replaceAll("\r\n", "")
     return s.replaceAll("\n", "")
 }

@@ -76,3 +76,14 @@
   -fx-text-fill: -color-fg-muted;
   -fx-padding: 6 2 0 2;
 }
+
+.status-bar {
+  -fx-text-fill: -color-fg-muted;
+  -fx-font-family: "monospace";
+  -fx-font-size: 12px;
+  -fx-padding: 6 2 0 2;
+}
+
+.status-bar.status-error {
+  -fx-text-fill: -color-danger-fg;
+}

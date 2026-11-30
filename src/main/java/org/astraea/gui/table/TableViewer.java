@@ -22,6 +22,7 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.Set;
 import java.util.function.Consumer;
 import java.util.function.Function;
@@ -51,6 +52,12 @@ import org.astraea.gui.text.EditableText;
 public interface TableViewer {
 
   Node node();
+
+  /**
+   * @return the field used to filter the data. It is empty if the query is disabled. The caller
+   *     decides where to put it.
+   */
+  Optional<Node> queryNode();
 
   void data(Map<String, List<Map<String, Object>>> data);
 
@@ -154,7 +161,6 @@ public interface TableViewer {
     var totalLabel = new Label();
     totalLabel.getStyleClass().add("total-label");
     var borderPane = new BorderPane();
-    if (enableQuery) borderPane.setTop(queryField.node());
     borderPane.setBottom(totalLabel);
     Consumer<Integer> updateTotal =
         value -> Platform.runLater(() -> totalLabel.setText("total: " + value));
@@ -278,6 +284,11 @@ public interface TableViewer {
       @Override
       public Node node() {
         return borderPane;
+      }
+
+      @Override
+      public Optional<Node> queryNode() {
+        return enableQuery ? Optional.of(queryField.node()) : Optional.empty();
       }
 
       @Override

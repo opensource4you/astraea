@@ -48,6 +48,7 @@ public final class Sidebar {
                 // clicking the selected item must not unselect it
                 item.setSelected(true);
                 root.setCenter(node);
+                Shown.fire(node);
               });
           sidebar.getChildren().add(item);
         });
