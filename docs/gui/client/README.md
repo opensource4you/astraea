@@ -2,7 +2,7 @@
 
 `client` 頁面提供您:
 * 查詢 `consumer` `producer` `transaction` 的資訊。
-* 讀寫資料的 `read` `write` `import csv` 已移到 [topic](../topic/README.md) 頁面
+* 讀寫資料的 `read` `write` `import csv` 已移到 [data](../data/README.md) 頁面
 
 - [consumer](#consumer)
 - [producer](#producer)

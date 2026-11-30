@@ -14,7 +14,7 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-package org.astraea.gui.tab.topic;
+package org.astraea.gui.tab;
 
 import java.io.FileReader;
 import java.time.Duration;
@@ -30,13 +30,8 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.CompletableFuture;
 import java.util.stream.Collectors;
-import javafx.geometry.Insets;
-import javafx.geometry.Pos;
+import javafx.geometry.Side;
 import javafx.scene.Node;
-import javafx.scene.control.ToggleButton;
-import javafx.scene.control.ToggleGroup;
-import javafx.scene.layout.BorderPane;
-import javafx.scene.layout.HBox;
 import javafx.stage.FileChooser;
 import org.astraea.common.DataSize;
 import org.astraea.common.MapUtils;
@@ -52,11 +47,12 @@ import org.astraea.gui.button.SelectBox;
 import org.astraea.gui.pane.FirstPart;
 import org.astraea.gui.pane.PaneBuilder;
 import org.astraea.gui.pane.SecondPart;
+import org.astraea.gui.pane.Slide;
 import org.astraea.gui.text.EditableText;
 import org.astraea.gui.text.TextInput;
 
 /** The pages using GUI as a client to read data from topics or write data to topics. */
-final class DataNode {
+public final class DataNode {
 
   private static final String LINE_LIMIT_KEY = "lines";
   private static final int LINE_LIMIT_DEFAULT = 500;
@@ -164,7 +160,7 @@ final class DataNode {
     return PaneBuilder.of().firstPart(firstPart).secondPart(secondPart).build();
   }
 
-  static Node readNode(Context context) {
+  private static Node readNode(Context context) {
     var timeoutKey = "timeout";
     var stringKey = "string";
     var base64Key = "base64";
@@ -242,37 +238,7 @@ final class DataNode {
     return PaneBuilder.of().firstPart(firstPart).build();
   }
 
-  /**
-   * @return the page to write data. Users can choose to write a single record or the records from
-   *     the csv file.
-   */
-  static Node writeNode(Context context) {
-    var root = new BorderPane();
-    var group = new ToggleGroup();
-    var buttons = new HBox();
-    buttons.setAlignment(Pos.CENTER);
-    buttons.setPadding(new Insets(15, 15, 0, 15));
-    var sources = MapUtils.of("single record", recordNode(context), "csv file", csvNode(context));
-    sources.forEach(
-        (name, node) -> {
-          var button = new ToggleButton(name);
-          button.setToggleGroup(group);
-          // the styles defined by AtlantaFX
-          button.getStyleClass().add(buttons.getChildren().isEmpty() ? "left-pill" : "right-pill");
-          button.setOnAction(
-              ignored -> {
-                // clicking the selected item must not unselect it
-                button.setSelected(true);
-                root.setCenter(node);
-              });
-          buttons.getChildren().add(button);
-        });
-    root.setTop(buttons);
-    ((ToggleButton) buttons.getChildren().get(0)).fire();
-    return root;
-  }
-
-  private static Node recordNode(Context context) {
+  private static Node writeNode(Context context) {
     var topicKey = "topic";
     var partitionKey = "partition";
     var timestampKey = "timestamp";
@@ -344,6 +310,16 @@ final class DataNode {
                             }))
             .build();
     return PaneBuilder.of().firstPart(firstPart).build();
+  }
+
+  public static Node of(Context context) {
+    return Slide.of(
+            Side.TOP,
+            MapUtils.of(
+                "read", readNode(context),
+                "write", writeNode(context),
+                "import csv", csvNode(context)))
+        .node();
   }
 
   private DataNode() {}

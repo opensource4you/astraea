@@ -10,9 +10,6 @@
 - [topic 指標](#調閱-topic-指標) `metrics`
 - [partition 下線情形](#調閱下線-partition) `health`
 - [建立 topic](#建立-topic) `create`
-- [讀取資料](#read) `read`
-- [寫入資料](#write) `write`
-- [匯入 csv](#import-csv) `write` 裡的 `csv file`
 
 ## 調閱 topic 基本資訊
 `basic` 提供您
@@ -84,36 +81,3 @@
  * 各項屬性代表的意義 , 請參考 [Kafka官方網站](https://docs.confluent.io/platform/current/installation/configuration/topic-configs.html#confluent-key-schema-validation).
 
 ![topic_create](topic_create.png)
-
-## read
-`read` 提供您調閱 `topic` 資料
-* 可以透過搜尋欄，增加查詢條件（支援Regex)
-* records：預期取得多少幾筆資料
-* timeout：可以等待多久時間（直到資料回傳）
-![client_read](../client/client_read.png)
-
-
-## write
-`write` 上方可以切換資料來源：`single record` 提供您單筆 `Key\Value` 寫入指定的`topic` 和 `partition`，`csv file` 則是從檔案匯入（見下一節）
-![client_producer](../client/client_write.png)
-
-
-## import csv
-
-`write` 頁面的 `csv file` 提供您讀取 csv 資料並匯入 `topic` 中
-
-讀取檔案
-- `lines`：指定讀取行數上限
-- `open` ：選取欲讀取之檔案
-
-![client_import_csv](../client/client_import_csv.png)
-
-完成讀取後
-- 填好設定後點擊 `PUSH`，確認後寫入資料。
-- `topic`：寫入之目標 `topic`
-- `format`：格式選擇 `csv` `json`
-
-範例：讀取檔案後套用以下設定
-![client_import_csv_setting](../client/client_import_csv_setting.png)
-套用後如下圖所示，可以讀取到剛寫入的資料
-![client_import_csv_push](../client/client_import_csv_push.png)

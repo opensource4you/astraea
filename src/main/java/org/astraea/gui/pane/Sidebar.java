@@ -34,17 +34,18 @@ public final class Sidebar {
 
   /** the icons of known items. The item without icon shows the text only. */
   private static final Map<String, Ikon> ICONS =
-      Map.of(
-          "cluster", Feather.SHARE_2,
-          "broker", Feather.SERVER,
-          "quorum", Feather.USERS,
-          "feature", Feather.FLAG,
-          "topic", Feather.LAYERS,
-          "client", Feather.MONITOR,
-          "connector", Feather.LINK,
-          "quota", Feather.SLIDERS,
-          "health", Feather.ACTIVITY,
-          "about", Feather.INFO);
+      Map.ofEntries(
+          Map.entry("cluster", Feather.SHARE_2),
+          Map.entry("broker", Feather.SERVER),
+          Map.entry("quorum", Feather.USERS),
+          Map.entry("feature", Feather.FLAG),
+          Map.entry("topic", Feather.LAYERS),
+          Map.entry("data", Feather.DATABASE),
+          Map.entry("client", Feather.MONITOR),
+          Map.entry("connector", Feather.LINK),
+          Map.entry("quota", Feather.SLIDERS),
+          Map.entry("health", Feather.ACTIVITY),
+          Map.entry("about", Feather.INFO));
 
   public static Parent of(String title, Map<String, ? extends Node> nodes) {
     if (nodes.isEmpty()) throw new IllegalArgumentException("empty node!!!");

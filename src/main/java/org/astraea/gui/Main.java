@@ -17,17 +17,19 @@
 package org.astraea.gui;
 
 import atlantafx.base.theme.PrimerDark;
+import java.util.LinkedHashMap;
 import java.util.Optional;
 import javafx.application.Application;
+import javafx.scene.Node;
 import javafx.scene.Scene;
 import javafx.stage.Stage;
-import org.astraea.common.MapUtils;
 import org.astraea.gui.pane.Sidebar;
 import org.astraea.gui.tab.AboutNode;
 import org.astraea.gui.tab.BrokerNode;
 import org.astraea.gui.tab.ClientNode;
 import org.astraea.gui.tab.ClusterNode;
 import org.astraea.gui.tab.ConnectorNode;
+import org.astraea.gui.tab.DataNode;
 import org.astraea.gui.tab.FeatureNode;
 import org.astraea.gui.tab.QuorumNode;
 import org.astraea.gui.tab.QuotaNode;
@@ -57,33 +59,19 @@ public class Main {
       stage.setTitle("Astraea");
       stage.setHeight(900);
       stage.setWidth(1200);
-      var scene =
-          new Scene(
-              Sidebar.of(
-                  "Astraea",
-                  MapUtils.of(
-                      "cluster",
-                      ClusterNode.of(context),
-                      "broker",
-                      BrokerNode.of(context),
-                      "quorum",
-                      QuorumNode.of(context),
-                      "feature",
-                      FeatureNode.of(context),
-                      "topic",
-                      TopicNode.of(context),
-                      "client",
-                      ClientNode.of(context),
-                      "connector",
-                      ConnectorNode.of(context),
-                      "quota",
-                      QuotaNode.of(context),
-                      "health",
-                      HealthNode.of(context),
-                      "about",
-                      AboutNode.of(context))),
-              300,
-              300);
+      var nodes = new LinkedHashMap<String, Node>();
+      nodes.put("cluster", ClusterNode.of(context));
+      nodes.put("broker", BrokerNode.of(context));
+      nodes.put("quorum", QuorumNode.of(context));
+      nodes.put("feature", FeatureNode.of(context));
+      nodes.put("topic", TopicNode.of(context));
+      nodes.put("data", DataNode.of(context));
+      nodes.put("client", ClientNode.of(context));
+      nodes.put("connector", ConnectorNode.of(context));
+      nodes.put("quota", QuotaNode.of(context));
+      nodes.put("health", HealthNode.of(context));
+      nodes.put("about", AboutNode.of(context));
+      var scene = new Scene(Sidebar.of("Astraea", nodes), 300, 300);
       Optional.ofNullable(Main.class.getResource("/astraea.css"))
           .ifPresent(css -> scene.getStylesheets().add(css.toExternalForm()));
       stage.setScene(scene);
