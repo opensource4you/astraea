@@ -76,10 +76,24 @@ public class HealthNodeTest {
 
       Utils.sleep(Duration.ofSeconds(2));
 
-      var result = HealthNode.unavailablePartitions(admin).toCompletableFuture().join();
+      var result = HealthNode.badPartitions(admin).toCompletableFuture().join();
       Assertions.assertEquals(1, result.size());
       Assertions.assertEquals(topic, result.get(0).get("topic"));
-      Assertions.assertFalse((boolean) result.get(0).get("writable"));
+      Assertions.assertTrue((boolean) result.get(0).get("not writable"));
+      Assertions.assertFalse((boolean) result.get(0).get("no leader"));
+      Assertions.assertFalse((boolean) result.get(0).get("under replicated"));
+
+      var summary = HealthNode.summary(List.of(), result);
+      Assertions.assertEquals(7, summary.size());
+      var notWritable =
+          summary.stream()
+              .filter(r -> r.get("check").equals("partition: not writable"))
+              .findFirst()
+              .get();
+      Assertions.assertEquals(1L, notWritable.get("count"));
+      Assertions.assertEquals("error", notWritable.get("state"));
+      var ok = summary.stream().filter(r -> r.get("state").equals("ok")).count();
+      Assertions.assertEquals(6, ok);
     }
   }
 }

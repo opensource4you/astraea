@@ -70,7 +70,7 @@
 ![topic_metrics](topic_metrics.png)
 
 ## 調閱下線 partition
-`health` 提供您查詢下線的 `partition`
+左側的 `health` 會在開啟時自動檢查叢集，`summary` 列出每項檢查的問題數量，`partition` 列出沒有 leader、無法寫入或副本不足的 `partition`，`topic` 列出閒置或資料不平均的 `topic`
 
 ![topic_health](topic_health.png)
 

@@ -23,10 +23,8 @@ import java.util.Map;
 import java.util.concurrent.CompletionStage;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
-import javafx.geometry.Side;
 import javafx.scene.Node;
 import org.astraea.common.FutureUtils;
-import org.astraea.common.MapUtils;
 import org.astraea.common.admin.Admin;
 import org.astraea.common.admin.Topic;
 import org.astraea.common.admin.TopicChecker;
@@ -34,27 +32,59 @@ import org.astraea.common.admin.TopicConfigs;
 import org.astraea.gui.Context;
 import org.astraea.gui.pane.FirstPart;
 import org.astraea.gui.pane.PaneBuilder;
-import org.astraea.gui.pane.Slide;
 
 public class HealthNode {
 
-  public static Node healthNode(Context context) {
+  private static final String NO_LEADER = "no leader";
+  private static final String NOT_WRITABLE = "not writable";
+  private static final String UNDER_REPLICATED = "under replicated";
+  private static final String EMPTY = "empty";
+  private static final String NO_CONSUMER_GROUP = "no consumer group";
+  private static final String NO_WRITE = "no write (1 hour)";
+  private static final String UNBALANCED = "unbalanced";
+
+  public static Node of(Context context) {
     var firstPart =
         FirstPart.builder()
-            .clickName("CHECK")
+            .clickName("REFRESH")
             .tablesRefresher(
                 (argument, logger) ->
                     FutureUtils.combine(
                         badTopics(context.admin()),
-                        unavailablePartitions(context.admin()),
+                        badPartitions(context.admin()),
                         (topics, partitions) -> {
                           var result = new LinkedHashMap<String, List<Map<String, Object>>>();
-                          result.put("topic", topics);
+                          result.put("summary", summary(topics, partitions));
                           result.put("partition", partitions);
+                          result.put("topic", topics);
                           return result;
                         }))
             .build();
     return PaneBuilder.of().firstPart(firstPart).build();
+  }
+
+  /**
+   * @return the number of issues of each check. The issues of partitions hurt the availability, so
+   *     they are errors. By contrast, the issues of topics are only warnings.
+   */
+  static List<Map<String, Object>> summary(
+      List<Map<String, Object>> topics, List<Map<String, Object>> partitions) {
+    return Stream.concat(
+            Stream.of(NO_LEADER, NOT_WRITABLE, UNDER_REPLICATED)
+                .map(key -> summary("partition", key, partitions, "error")),
+            Stream.of(EMPTY, NO_CONSUMER_GROUP, NO_WRITE, UNBALANCED)
+                .map(key -> summary("topic", key, topics, "warning")))
+        .collect(Collectors.toList());
+  }
+
+  private static Map<String, Object> summary(
+      String target, String key, List<Map<String, Object>> rows, String level) {
+    var count = rows.stream().filter(row -> Boolean.TRUE.equals(row.get(key))).count();
+    var r = new LinkedHashMap<String, Object>();
+    r.put("check", target + ": " + key);
+    r.put("count", count);
+    r.put("state", count == 0 ? "ok" : level);
+    return r;
   }
 
   static CompletionStage<List<Map<String, Object>>> badTopics(Admin admin) {
@@ -76,16 +106,20 @@ public class HealthNode {
                     name -> {
                       var r = new LinkedHashMap<String, Object>();
                       r.put("topic", name);
-                      r.put("empty", noDataTopics.contains(name));
-                      r.put("no consumer group", noConsumerTopics.contains(name));
-                      r.put("no write (1 hour)", noWriteTopics.contains(name));
-                      r.put("unbalanced", skewTopics.contains(name));
+                      r.put(EMPTY, noDataTopics.contains(name));
+                      r.put(NO_CONSUMER_GROUP, noConsumerTopics.contains(name));
+                      r.put(NO_WRITE, noWriteTopics.contains(name));
+                      r.put(UNBALANCED, skewTopics.contains(name));
                       return r;
                     })
                 .collect(Collectors.toList()));
   }
 
-  static CompletionStage<List<Map<String, Object>>> unavailablePartitions(Admin admin) {
+  /**
+   * @return the partitions which have no leader, can't accept the write, or lose some in-sync
+   *     replicas
+   */
+  static CompletionStage<List<Map<String, Object>>> badPartitions(Admin admin) {
     return admin
         .topicNames(true)
         .thenCompose(
@@ -109,6 +143,7 @@ public class HealthNode {
                           .filter(
                               p ->
                                   p.isr().size() < minInSync.getOrDefault(p.topic(), 1)
+                                      || p.isr().size() < p.replicas().size()
                                       || p.leaderId().isEmpty())
                           .map(
                               p -> {
@@ -117,6 +152,11 @@ public class HealthNode {
                                 r.put("partition", p.partition());
                                 r.put("leader", p.leaderId().map(String::valueOf).orElse("null"));
                                 r.put(
+                                    "replicas",
+                                    p.replicas().stream()
+                                        .map(n -> String.valueOf(n.id()))
+                                        .collect(Collectors.joining(",")));
+                                r.put(
                                     "in-sync replicas",
                                     p.isr().stream()
                                         .map(n -> String.valueOf(n.id()))
@@ -124,18 +164,15 @@ public class HealthNode {
                                 r.put(
                                     TopicConfigs.MIN_IN_SYNC_REPLICAS_CONFIG,
                                     minInSync.getOrDefault(p.topic(), 1));
-                                r.put("readable", p.leaderId().isPresent());
+                                r.put(NO_LEADER, p.leaderId().isEmpty());
                                 r.put(
-                                    "writable",
-                                    p.leaderId().isPresent()
-                                        && p.isr().size() >= minInSync.getOrDefault(p.topic(), 1));
+                                    NOT_WRITABLE,
+                                    p.leaderId().isEmpty()
+                                        || p.isr().size() < minInSync.getOrDefault(p.topic(), 1));
+                                r.put(UNDER_REPLICATED, p.isr().size() < p.replicas().size());
                                 return (Map<String, Object>) r;
                               })
                           .collect(Collectors.toList());
                     }));
-  }
-
-  public static Node of(Context context) {
-    return Slide.of(Side.TOP, MapUtils.of("basic", healthNode(context))).node();
   }
 }
