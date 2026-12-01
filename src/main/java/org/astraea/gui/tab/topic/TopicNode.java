@@ -169,12 +169,7 @@ public class TopicNode {
             .build();
     var secondPart =
         SecondPart.builder()
-            .textInputs(
-                List.of(
-                    TextInput.of(
-                        TopicConfigs.SEGMENT_BYTES_CONFIG,
-                        TopicConfigs.ALL_CONFIGS,
-                        EditableText.singleLine().disable().build())))
+            .editableKeys(TopicConfigs.ALL_CONFIGS)
             .buttonName("ALTER")
             .action(
                 (tables, input, logger) -> {

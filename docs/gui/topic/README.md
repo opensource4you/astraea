@@ -19,7 +19,7 @@
 ![topic_basic](topic_basic.png)
 * 可以透過搜尋欄，增加查詢條件（支援Regex) Ex: 下圖查詢`number of partition = 10` 的`topic`
 ![topic_basic](topic_basic_2.png)
-* 篩選後的`topic`可以透過勾選`enable`後，點擊下方`DELETE`按鈕進行刪除
+* 篩選後的`topic`可以點擊下方`DELETE`按鈕，確認後進行刪除
 ![topic_basic_delete](topic_basic_delete.png)
 
 ## 調閱 partition 資訊
@@ -29,7 +29,7 @@
 3. 截斷指定 `partiton`的 `offset`
 
 ![topic_partition](topic_partition.png)
-* 透過勾選下方 `enable` 進行設定，點擊 `ALTER` 套用。
+* 在下方填好設定後點擊 `ALTER`，確認後套用。
 
 範例：篩選`topic=test1 && partition=0`套用以下設定
 ![topic_partition_setting](topic_partition_setting.png)
@@ -42,7 +42,7 @@
 2. 搬移 `replica` 到指定 `broker` 或 `path`
 
 ![topic_replica](topic_replica.png)
-* 透過勾選下方 `enable` 進行設定，點擊 `ALTER` 套用。
+* 點擊下方 `MOVE`，在跳出的視窗勾選 broker 後套用。
 
 範例：篩選`topic=test1`套用以下設定
 ![topic_replica_setting](topic_replica_setting.png)
@@ -54,7 +54,7 @@
 各項屬性的意義 , 請參考 [Kafka官方網站](https://docs.confluent.io/platform/current/installation/configuration/topic-configs.html#confluent-key-schema-validation).
 
 ![topic_config](topic_config.png)
-* 透過勾選下方 `enable` 進行設定，點擊 `ALTER` 套用。
+* 在表格中雙擊（或按右鍵選 `alter`）要修改的參數，跳出的視窗會帶入目前的值，修改後按 OK 套用到表格顯示的所有 `topic`；清空代表恢復預設值。表格沒列出的參數可以點下方 `ALTER` 從選單挑選。broker、controller 與 cluster 的 `config` 頁面也是相同操作（下圖為舊版畫面）
 
 範例：篩選`topic=test1`套用以下設定
 ![topic_config_setting](topic_config_setting.png)

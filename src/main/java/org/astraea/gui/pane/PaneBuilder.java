@@ -26,6 +26,7 @@ import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
+import javafx.animation.PauseTransition;
 import javafx.application.Platform;
 import javafx.geometry.Insets;
 import javafx.geometry.Pos;
@@ -33,11 +34,16 @@ import javafx.scene.Node;
 import javafx.scene.control.Alert;
 import javafx.scene.control.Button;
 import javafx.scene.control.ButtonType;
+import javafx.scene.control.ComboBox;
+import javafx.scene.control.Dialog;
+import javafx.scene.control.Label;
+import javafx.scene.control.TextField;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.Pane;
 import javafx.scene.layout.Priority;
 import javafx.scene.layout.Region;
 import javafx.scene.layout.VBox;
+import javafx.util.Duration;
 import org.astraea.gui.button.Click;
 import org.astraea.gui.button.SelectBox;
 import org.astraea.gui.table.TableViewer;
@@ -93,6 +99,9 @@ public class PaneBuilder {
   private boolean queryPage = false;
 
   private volatile boolean loading = false;
+
+  // the message of action must survive the refresh following the action
+  private volatile boolean keepStatus = false;
 
   private PaneBuilder(TableViewer tableViewer) {
     this.tableViewer = tableViewer;
@@ -178,7 +187,8 @@ public class PaneBuilder {
             return;
           }
 
-          status.cleanup();
+          if (!keepStatus) status.cleanup();
+          keepStatus = false;
           if (part.cancellable()) click.text("STOP");
           else click.disable();
           loading = true;
@@ -220,7 +230,126 @@ public class PaneBuilder {
     return this;
   }
 
+  /**
+   * users alter a value by choosing the cell, so there is no input under the table. The button is
+   * kept for the columns which are not shown by the table.
+   */
+  private void editorPart(SecondPart secondPart) {
+    tableViewer.editor(
+        key -> {
+          if (secondPart.editableKeys().contains(key)) alter(secondPart, key);
+          else status.text("\"" + key + "\" can't be altered");
+        });
+    var click = Click.of(secondPart.buttonName());
+    click.action(() -> alter(secondPart, null));
+    var hint = new Label("double-click a row to alter it, or click the button to choose a config");
+    hint.getStyleClass().add("total-label");
+    var box = hbox(List.of(click.node(), hint));
+    box.setAlignment(Pos.CENTER_LEFT);
+    secondControl = box;
+  }
+
+  /**
+   * ask the new value and then run the action.
+   *
+   * @param key to alter. null means users choose the key by dialog
+   */
+  private void alter(SecondPart secondPart, String key) {
+    var items = tableViewer.filteredData();
+    if (items.isEmpty()) {
+      status.text("there is no row to alter");
+      return;
+    }
+    var keys = new ComboBox<String>();
+    keys.getItems().addAll(secondPart.editableKeys().stream().sorted().toList());
+    if (key == null) keys.getSelectionModel().selectFirst();
+    else keys.getSelectionModel().select(key);
+    keys.setDisable(key != null);
+    keys.setMaxWidth(Double.MAX_VALUE);
+    var value = new TextField();
+    // show the current value if all rows have the same value
+    Runnable current =
+        () -> {
+          var values =
+              items.stream()
+                  .map(item -> item.get(keys.getValue()))
+                  .map(v -> v == null ? "" : v.toString())
+                  .distinct()
+                  .toList();
+          value.setText(values.size() == 1 ? values.get(0) : "");
+        };
+    current.run();
+    keys.valueProperty().addListener((o, previous, now) -> current.run());
+    var limit = 10;
+    var targets =
+        items.stream()
+            .limit(limit)
+            .map(
+                item ->
+                    item.entrySet().stream()
+                        .findFirst()
+                        .map(entry -> entry.getKey() + "=" + entry.getValue())
+                        .orElse(""))
+            .collect(Collectors.joining(", "));
+    var target =
+        new Label(
+            "applied to "
+                + items.size()
+                + (items.size() == 1 ? " row: " : " rows: ")
+                + targets
+                + (items.size() > limit ? " ..." : ""));
+    target.setWrapText(true);
+    var note = new Label("the empty value restores the default");
+    note.getStyleClass().add("total-label");
+    var content = new VBox(10, keys, value, target, note);
+    content.setPrefWidth(460);
+    var dialog = new Dialog<ButtonType>();
+    dialog.initOwner(root.getScene().getWindow());
+    dialog.setTitle(secondPart.buttonName());
+    dialog.setHeaderText(key == null ? "choose the config to alter" : "alter " + key);
+    dialog.getDialogPane().setContent(content);
+    dialog.getDialogPane().getButtonTypes().addAll(ButtonType.OK, ButtonType.CANCEL);
+    Platform.runLater(value::requestFocus);
+    if (dialog.showAndWait().filter(button -> button == ButtonType.OK).isEmpty()) return;
+    var chosen = keys.getValue();
+    if (chosen == null) return;
+    var text = value.getText() == null ? "" : value.getText().trim();
+    var input =
+        Argument.of(
+            List.of(),
+            Map.of(chosen, text.isEmpty() ? Optional.<String>empty() : Optional.of(text)));
+    status.cleanup();
+    try {
+      secondPart
+          .action()
+          .apply(items, input, status::append)
+          .whenComplete(
+              (data, e) -> {
+                status.error(e);
+                // show the new value. The cluster applies the change asynchronously, so the
+                // refresh waits for a while
+                if (e == null && refresher != null)
+                  Platform.runLater(
+                      () -> {
+                        var pause = new PauseTransition(Duration.seconds(2));
+                        pause.setOnFinished(
+                            ignored -> {
+                              keepStatus = true;
+                              refresher.run();
+                            });
+                        pause.play();
+                      });
+              });
+    } catch (Exception e) {
+      status.error(e);
+    }
+  }
+
   public PaneBuilder secondPart(SecondPart secondPart) {
+    if (!secondPart.editableKeys().isEmpty()) {
+      editorPart(secondPart);
+      return this;
+    }
     var multiInput =
         secondPart.textInputs().isEmpty()
             ? Optional.<MultiInput>empty()

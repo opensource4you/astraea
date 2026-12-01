@@ -55,8 +55,6 @@ import org.astraea.gui.pane.FirstPart;
 import org.astraea.gui.pane.PaneBuilder;
 import org.astraea.gui.pane.SecondPart;
 import org.astraea.gui.pane.Slide;
-import org.astraea.gui.text.EditableText;
-import org.astraea.gui.text.TextInput;
 
 public class BrokerNode {
 
@@ -346,12 +344,7 @@ public class BrokerNode {
             .build();
     var secondPart =
         SecondPart.builder()
-            .textInputs(
-                List.of(
-                    TextInput.of(
-                        NodeConfigs.BACKGROUND_THREADS_CONFIG,
-                        NodeConfigs.DYNAMICAL_CONFIGS,
-                        EditableText.singleLine().disable().build())))
+            .editableKeys(NodeConfigs.DYNAMICAL_CONFIGS)
             .buttonName("ALTER")
             .action(
                 (tables, input, logger) -> {

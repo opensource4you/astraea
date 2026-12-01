@@ -18,6 +18,7 @@ package org.astraea.gui.pane;
 
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionStage;
 import org.astraea.common.function.Bi3Function;
@@ -37,13 +38,16 @@ public class SecondPart {
       action;
 
   private final boolean confirmation;
+  private final Set<String> editableKeys;
 
   private SecondPart(
       List<TextInput> textInputs,
       String buttonName,
       Bi3Function<List<Map<String, Object>>, Argument, Logger, CompletionStage<Void>> action,
-      boolean confirmation) {
+      boolean confirmation,
+      Set<String> editableKeys) {
     this.confirmation = confirmation;
+    this.editableKeys = editableKeys;
     this.textInputs = textInputs;
     this.buttonName = buttonName;
     this.action = action;
@@ -59,6 +63,14 @@ public class SecondPart {
    */
   public boolean confirmation() {
     return confirmation;
+  }
+
+  /**
+   * @return the columns which can be altered by users. If it is not empty, users alter a value by
+   *     choosing the cell of table instead of typing the name of column.
+   */
+  public Set<String> editableKeys() {
+    return editableKeys;
   }
 
   public String buttonName() {
@@ -77,6 +89,16 @@ public class SecondPart {
         (x, y, z) -> CompletableFuture.completedFuture(null);
 
     private boolean confirmation = true;
+    private Set<String> editableKeys = Set.of();
+
+    /**
+     * users alter the value by choosing the cell of table. The action gets the chosen column and
+     * the new value. The empty value is passed as an empty-value key.
+     */
+    public Builder editableKeys(Set<String> editableKeys) {
+      this.editableKeys = Set.copyOf(editableKeys);
+      return this;
+    }
 
     private Builder() {}
 
@@ -103,7 +125,7 @@ public class SecondPart {
     }
 
     public SecondPart build() {
-      return new SecondPart(textInputs, buttonName, action, confirmation);
+      return new SecondPart(textInputs, buttonName, action, confirmation, editableKeys);
     }
   }
 }

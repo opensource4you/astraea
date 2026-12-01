@@ -38,7 +38,9 @@ import javafx.geometry.Pos;
 import javafx.geometry.Side;
 import javafx.scene.Node;
 import javafx.scene.control.Button;
+import javafx.scene.control.ContextMenu;
 import javafx.scene.control.Label;
+import javafx.scene.control.MenuItem;
 import javafx.scene.control.TableColumn;
 import javafx.scene.control.TableView;
 import javafx.scene.control.Tooltip;
@@ -48,6 +50,7 @@ import javafx.scene.input.KeyCode;
 import javafx.scene.input.KeyCodeCombination;
 import javafx.scene.input.KeyCombination;
 import javafx.scene.input.KeyEvent;
+import javafx.scene.input.MouseButton;
 import javafx.scene.layout.BorderPane;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.Priority;
@@ -74,6 +77,12 @@ public interface TableViewer {
   void tip(Map<String, String> tips);
 
   List<Map<String, Object>> filteredData();
+
+  /**
+   * @param editor called with the name of column when users want to edit a cell. Users ask it by
+   *     double-clicking the cell or by the menu of right click.
+   */
+  void editor(Consumer<String> editor);
 
   String QUERY_TIP =
       """
@@ -246,6 +255,24 @@ public interface TableViewer {
 
       private volatile Query validQuery = Query.ALL;
 
+      private volatile Consumer<String> editor = null;
+
+      /** find the origin column of selected cell, and then pass it to the editor */
+      private void edit(String name, TableView<Map<String, Object>> table) {
+        var current = editor;
+        var cells = table.getSelectionModel().getSelectedCells();
+        if (current == null || cells.isEmpty()) return;
+        var cell = cells.get(0);
+        if (cell.getRow() < 0 || cell.getRow() >= table.getItems().size()) return;
+        var rows = allData.get(name);
+        // each row of rotated table is a column of origin table
+        var key =
+            rows != null && rotate(rows)
+                ? table.getItems().get(cell.getRow()).get("name")
+                : cell.getTableColumn() == null ? null : cell.getTableColumn().getText();
+        if (key != null) current.accept(key.toString());
+      }
+
       {
         // filter the data when users stop typing
         var pause = new PauseTransition(Duration.millis(200));
@@ -331,6 +358,16 @@ public interface TableViewer {
                           var table = new TableView<Map<String, Object>>();
                           table.getSelectionModel().setCellSelectionEnabled(true);
                           table.setOnKeyPressed(new CopyableEvent());
+                          if (editor != null) {
+                            table.setOnMouseClicked(
+                                event -> {
+                                  if (event.getButton() == MouseButton.PRIMARY
+                                      && event.getClickCount() == 2) edit(name, table);
+                                });
+                            var item = new MenuItem("alter");
+                            item.setOnAction(ignored -> edit(name, table));
+                            table.setContextMenu(new ContextMenu(item));
+                          }
                           table.setPlaceholder(new Label("no matching rows"));
                           // users can hide the columns by the menu
                           table.setTableMenuButtonVisible(true);
@@ -429,6 +466,11 @@ public interface TableViewer {
       public void data(Map<String, List<Map<String, Object>>> data) {
         this.allData = data;
         refresh();
+      }
+
+      @Override
+      public void editor(Consumer<String> editor) {
+        this.editor = editor;
       }
 
       @Override

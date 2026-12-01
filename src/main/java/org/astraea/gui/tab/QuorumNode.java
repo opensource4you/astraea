@@ -246,12 +246,7 @@ public class QuorumNode {
             .build();
     var secondPart =
         SecondPart.builder()
-            .textInputs(
-                List.of(
-                    TextInput.of(
-                        NodeConfigs.BACKGROUND_THREADS_CONFIG,
-                        NodeConfigs.DYNAMICAL_CONFIGS,
-                        EditableText.singleLine().disable().build())))
+            .editableKeys(NodeConfigs.DYNAMICAL_CONFIGS)
             .buttonName("ALTER")
             .action(
                 (tables, input, logger) -> {
