@@ -39,6 +39,7 @@ import org.astraea.common.connector.WorkerStatus;
 import org.astraea.common.json.JsonConverter;
 import org.astraea.common.json.TypeRef;
 import org.astraea.gui.Context;
+import org.astraea.gui.button.SelectBox;
 import org.astraea.gui.pane.FirstPart;
 import org.astraea.gui.pane.PaneBuilder;
 import org.astraea.gui.pane.SecondPart;
@@ -58,10 +59,12 @@ public class ClusterNode {
   }
 
   private static final String BOOTSTRAP_SERVERS = "bootstrap servers";
-  private static final String BROKER_JMX_PORT = "broker jmx port";
+  private static final String BROKER_JMX_PORT = "broker JMX port";
 
-  private static final String WORKER_URL = "worker url";
-  private static final String WORKER_JMX_PORT = "worker jmx port";
+  private static final String WORKER_URL = "Kafka Connect url";
+  private static final String WORKER_JMX_PORT = "Kafka Connect JMX port";
+  private static final String EXISTING_CLUSTER = "existing cluster";
+  private static final String LOCAL_CLUSTER = "local cluster (started by GUI)";
 
   private static Optional<Path> propertyFile() {
     var tempDir = System.getProperty("java.io.tmpdir");
@@ -147,19 +150,21 @@ public class ClusterNode {
             TextInput.of(
                 BOOTSTRAP_SERVERS,
                 EditableText.singleLine()
-                    .hint("leave it empty to start a local cluster")
+                    .hint("host:port of brokers. ignored by the local cluster")
                     .defaultValue(properties.map(p -> p.bootstrapServers).orElse(null))
                     .build()),
             TextInput.of(
                 BROKER_JMX_PORT,
                 EditableText.singleLine()
                     .onlyNumber()
+                    .hint("optional. needed by the metrics pages")
                     .defaultValue(
                         properties.flatMap(p -> p.brokerJmxPort).map(String::valueOf).orElse(null))
                     .build()),
             TextInput.of(
                 WORKER_URL,
                 EditableText.singleLine()
+                    .hint("optional. host:port for the connector page")
                     .defaultValue(properties.flatMap(p -> p.workerUrl).orElse(null))
                     .disallowEmpty()
                     .build()),
@@ -167,13 +172,16 @@ public class ClusterNode {
                 WORKER_JMX_PORT,
                 EditableText.singleLine()
                     .onlyNumber()
+                    .hint("optional. needed by the metrics of connectors")
                     .defaultValue(
                         properties.flatMap(p -> p.workerJmxPort).map(String::valueOf).orElse(null))
                     .build()));
     var firstPart =
         FirstPart.builder()
+            // the saved bootstrap servers must not hide the way to start the local cluster
+            .selectBox(SelectBox.single(List.of(EXISTING_CLUSTER, LOCAL_CLUSTER), 2))
             .textInputs(multiInput)
-            .clickName("CHECK")
+            .clickName("CONNECT")
             .tableRefresher(
                 (argument, logger) -> {
                   var prop = new Prop();
@@ -186,7 +194,9 @@ public class ClusterNode {
                       Optional.ofNullable(argument.nonEmptyTexts().get(WORKER_JMX_PORT))
                           .map(Integer::parseInt);
                   // the local cluster gets started if there is no bootstrap servers
-                  var local = prop.bootstrapServers == null;
+                  var local =
+                      argument.selectedKeys().contains(LOCAL_CLUSTER)
+                          || prop.bootstrapServers == null;
                   if (!local) save(prop);
                   var client =
                       prop.workerUrl.map(
