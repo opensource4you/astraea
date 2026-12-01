@@ -19,6 +19,6 @@
 下方的`move to broker`提供您將`replica` 搬移到不同的broker上
 * 建立多個Brokers 
 1. 使用者可以透過搜尋欄，增加查詢條件（支援Regex),來選出要搬移的replica 
-2. 按enable確認後,在按ALTER進行搬移
+2. 點擊 `MOVE`，在跳出的視窗勾選要放置 `replica` 的 broker（勾選順序即 replica 順序，第一個為 preferred leader），需要時可從下拉選單指定資料夾，按 OK 後開始搬移（下圖為舊版畫面）
 ![offline_replicas](replica_move_success.png)
 

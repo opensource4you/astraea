@@ -197,4 +197,12 @@ public class ReplicaNodeTest {
             .map(m -> m.get(ReplicaNode.PROGRESS_KEY))
             .collect(Collectors.toSet()));
   }
+
+  @Test
+  void testMoveTo() {
+    Assertions.assertEquals("3,1", ReplicaNode.moveTo(List.of(3, 1), Map.of()));
+    Assertions.assertEquals(
+        "3:/tmp/a,1", ReplicaNode.moveTo(List.of(3, 1), Map.of(3, "/tmp/a", 2, "/tmp/b")));
+    Assertions.assertEquals("", ReplicaNode.moveTo(List.of(), Map.of(3, "/tmp/a")));
+  }
 }

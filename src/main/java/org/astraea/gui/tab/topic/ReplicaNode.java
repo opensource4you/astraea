@@ -19,17 +19,30 @@ package org.astraea.gui.tab.topic;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionStage;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
+import javafx.application.Platform;
 import javafx.scene.Node;
+import javafx.scene.control.Button;
+import javafx.scene.control.ButtonType;
+import javafx.scene.control.CheckBox;
+import javafx.scene.control.ComboBox;
+import javafx.scene.control.Dialog;
+import javafx.scene.control.Label;
+import javafx.scene.layout.GridPane;
+import javafx.scene.layout.VBox;
+import javafx.stage.Window;
 import org.astraea.common.DataSize;
 import org.astraea.common.MapUtils;
+import org.astraea.common.admin.Broker;
 import org.astraea.common.admin.ClusterInfo;
 import org.astraea.common.admin.Replica;
 import org.astraea.common.admin.TopicPartition;
@@ -41,8 +54,6 @@ import org.astraea.gui.pane.Argument;
 import org.astraea.gui.pane.FirstPart;
 import org.astraea.gui.pane.PaneBuilder;
 import org.astraea.gui.pane.SecondPart;
-import org.astraea.gui.text.EditableText;
-import org.astraea.gui.text.TextInput;
 
 class ReplicaNode {
 
@@ -211,6 +222,123 @@ class ReplicaNode {
     };
   }
 
+  private static Set<TopicPartition> partitions(List<Map<String, Object>> items) {
+    return items.stream()
+        .filter(item -> item.get(TOPIC_NAME_KEY) != null && item.get(PARTITION_KEY) != null)
+        .map(
+            item ->
+                TopicPartition.of(
+                    item.get(TOPIC_NAME_KEY).toString(),
+                    Integer.parseInt(item.get(PARTITION_KEY).toString())))
+        .collect(Collectors.toSet());
+  }
+
+  /**
+   * @return the description of chosen brokers and folders. The format is "id:path,id". The order of
+   *     brokers is the order chosen by users.
+   */
+  static String moveTo(List<Integer> brokers, Map<Integer, String> folders) {
+    return brokers.stream()
+        .map(id -> folders.containsKey(id) ? id + ":" + folders.get(id) : String.valueOf(id))
+        .collect(Collectors.joining(","));
+  }
+
+  /**
+   * show the dialog to choose the brokers and folders, so users don't need to type the ids and the
+   * paths.
+   *
+   * @return the description of chosen brokers, or empty if users cancel it
+   */
+  private static CompletionStage<Optional<String>> chooseBrokers(
+      int partitions, List<Broker> brokers) {
+    var result = new CompletableFuture<Optional<String>>();
+    Platform.runLater(
+        () -> {
+          try {
+            var anyFolder = "any folder";
+            // the order of checking brokers is the order of replicas
+            var chosen = new ArrayList<Integer>();
+            var folders = new LinkedHashMap<Integer, ComboBox<String>>();
+            var preview = new Label();
+            var dialog = new Dialog<String>();
+            dialog.getDialogPane().getButtonTypes().addAll(ButtonType.OK, ButtonType.CANCEL);
+            var ok = (Button) dialog.getDialogPane().lookupButton(ButtonType.OK);
+            // moving replicas is heavy, so pressing ENTER must not run it
+            ok.setDefaultButton(false);
+            ok.setDisable(true);
+            Runnable update =
+                () -> {
+                  ok.setDisable(chosen.isEmpty());
+                  preview.setText(
+                      chosen.isEmpty()
+                          ? "please check the brokers to host the replicas"
+                          : "replicas: "
+                              + chosen.stream()
+                                  .map(String::valueOf)
+                                  .collect(Collectors.joining(", "))
+                              + " (the first one is the preferred leader)");
+                };
+            var grid = new GridPane();
+            grid.setHgap(15);
+            grid.setVgap(8);
+            var alive =
+                brokers.stream()
+                    .filter(b -> !b.offline())
+                    .sorted(Comparator.comparingInt(Broker::id))
+                    .toList();
+            for (var row = 0; row < alive.size(); row++) {
+              var broker = alive.get(row);
+              var check = new CheckBox("broker " + broker.id());
+              var folder = new ComboBox<String>();
+              folder.getItems().add(anyFolder);
+              folder.getItems().addAll(broker.dataFolders().stream().sorted().toList());
+              folder.getSelectionModel().selectFirst();
+              folder.setMaxWidth(420);
+              folder.disableProperty().bind(check.selectedProperty().not());
+              folders.put(broker.id(), folder);
+              check
+                  .selectedProperty()
+                  .addListener(
+                      (o, previous, now) -> {
+                        if (now) chosen.add(broker.id());
+                        else chosen.remove((Integer) broker.id());
+                        update.run();
+                      });
+              grid.add(check, 0, row);
+              grid.add(folder, 1, row);
+            }
+            update.run();
+            var content = new VBox(15, grid, preview);
+            dialog.getDialogPane().setContent(content);
+            dialog.setTitle("MOVE");
+            dialog.setHeaderText(
+                "move "
+                    + partitions
+                    + (partitions == 1 ? " partition" : " partitions")
+                    + " to the checked brokers. The replicas on other brokers are removed.");
+            Window.getWindows().stream()
+                .filter(Window::isFocused)
+                .findFirst()
+                .ifPresent(dialog::initOwner);
+            dialog.setResultConverter(
+                button ->
+                    button == ButtonType.OK
+                        ? moveTo(
+                            chosen,
+                            folders.entrySet().stream()
+                                .filter(e -> !anyFolder.equals(e.getValue().getValue()))
+                                .collect(
+                                    Collectors.toMap(
+                                        Map.Entry::getKey, e -> e.getValue().getValue())))
+                        : null);
+            result.complete(dialog.showAndWait().filter(s -> !s.isEmpty()));
+          } catch (Throwable e) {
+            result.completeExceptionally(e);
+          }
+        });
+    return result;
+  }
+
   static Node of(Context context) {
     var firstPart =
         FirstPart.builder()
@@ -225,13 +353,24 @@ class ReplicaNode {
             .build();
     var secondPart =
         SecondPart.builder()
-            .buttonName("ALTER")
-            .textInputs(
-                List.of(
-                    TextInput.of(
-                        MOVE_BROKER_KEY,
-                        EditableText.multiline().disable().hint("1001:/path,1002").build())))
-            .action(tableViewAction(context))
+            .buttonName("MOVE")
+            // the chooser of brokers is the confirmation
+            .selfConfirmed()
+            .action(
+                (items, inputs, logger) ->
+                    context
+                        .admin()
+                        .brokers()
+                        .thenCompose(brokers -> chooseBrokers(partitions(items).size(), brokers))
+                        .thenCompose(
+                            moveTo ->
+                                moveTo.isEmpty()
+                                    ? CompletableFuture.<Void>completedFuture(null)
+                                    : tableViewAction(context)
+                                        .apply(
+                                            items,
+                                            Argument.of(List.of(), Map.of(MOVE_BROKER_KEY, moveTo)),
+                                            logger)))
             .build();
     return PaneBuilder.of().firstPart(firstPart).secondPart(secondPart).build();
   }

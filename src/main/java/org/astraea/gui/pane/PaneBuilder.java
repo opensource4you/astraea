@@ -241,7 +241,7 @@ public class PaneBuilder {
           // the click for table view requires only user text inputs.
           var input = Argument.of(List.of(), text);
           // the action changes all displayed rows, so users must know what they are doing
-          if (!confirm(secondPart.buttonName(), items, input)) return;
+          if (secondPart.confirmation() && !confirm(secondPart.buttonName(), items, input)) return;
 
           tableViewClick.disable();
           try {
