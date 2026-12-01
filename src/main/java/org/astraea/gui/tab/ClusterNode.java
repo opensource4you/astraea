@@ -29,6 +29,8 @@ import java.util.concurrent.CompletableFuture;
 import java.util.stream.Collectors;
 import javafx.geometry.Side;
 import javafx.scene.Node;
+import javafx.scene.Parent;
+import javafx.scene.control.RadioButton;
 import org.astraea.common.FutureUtils;
 import org.astraea.common.MapUtils;
 import org.astraea.common.Utils;
@@ -150,7 +152,7 @@ public class ClusterNode {
             TextInput.of(
                 BOOTSTRAP_SERVERS,
                 EditableText.singleLine()
-                    .hint("host:port of brokers. ignored by the local cluster")
+                    .hint("host:port of brokers, like 192.168.0.1:9092")
                     .defaultValue(properties.map(p -> p.bootstrapServers).orElse(null))
                     .build()),
             TextInput.of(
@@ -176,27 +178,44 @@ public class ClusterNode {
                     .defaultValue(
                         properties.flatMap(p -> p.workerJmxPort).map(String::valueOf).orElse(null))
                     .build()));
+    // the saved bootstrap servers must not hide the way to start the local cluster
+    var selectBox = SelectBox.single(List.of(EXISTING_CLUSTER, LOCAL_CLUSTER), 2);
+    // the fields describe the existing cluster, so they are useless to the local cluster
+    ((Parent) selectBox.node())
+        .getChildrenUnmodifiable().stream()
+            .filter(node -> node instanceof RadioButton)
+            .map(node -> (RadioButton) node)
+            .filter(button -> button.getText().equals(LOCAL_CLUSTER))
+            .forEach(
+                button ->
+                    button
+                        .selectedProperty()
+                        .addListener(
+                            (o, previous, local) ->
+                                multiInput.forEach(
+                                    input -> {
+                                      if (local) input.disable();
+                                      else input.enable();
+                                    })));
     var firstPart =
         FirstPart.builder()
-            // the saved bootstrap servers must not hide the way to start the local cluster
-            .selectBox(SelectBox.single(List.of(EXISTING_CLUSTER, LOCAL_CLUSTER), 2))
+            .selectBox(selectBox)
             .textInputs(multiInput)
             .clickName("CONNECT")
             .tableRefresher(
                 (argument, logger) -> {
+                  var localSelected = argument.selectedKeys().contains(LOCAL_CLUSTER);
+                  // the disabled fields are ignored
+                  var texts = localSelected ? Map.<String, String>of() : argument.nonEmptyTexts();
                   var prop = new Prop();
-                  prop.bootstrapServers = argument.nonEmptyTexts().get(BOOTSTRAP_SERVERS);
+                  prop.bootstrapServers = texts.get(BOOTSTRAP_SERVERS);
                   prop.brokerJmxPort =
-                      Optional.ofNullable(argument.nonEmptyTexts().get(BROKER_JMX_PORT))
-                          .map(Integer::parseInt);
-                  prop.workerUrl = Optional.ofNullable(argument.nonEmptyTexts().get(WORKER_URL));
+                      Optional.ofNullable(texts.get(BROKER_JMX_PORT)).map(Integer::parseInt);
+                  prop.workerUrl = Optional.ofNullable(texts.get(WORKER_URL));
                   prop.workerJmxPort =
-                      Optional.ofNullable(argument.nonEmptyTexts().get(WORKER_JMX_PORT))
-                          .map(Integer::parseInt);
+                      Optional.ofNullable(texts.get(WORKER_JMX_PORT)).map(Integer::parseInt);
                   // the local cluster gets started if there is no bootstrap servers
-                  var local =
-                      argument.selectedKeys().contains(LOCAL_CLUSTER)
-                          || prop.bootstrapServers == null;
+                  var local = localSelected || prop.bootstrapServers == null;
                   if (!local) save(prop);
                   var client =
                       prop.workerUrl.map(
