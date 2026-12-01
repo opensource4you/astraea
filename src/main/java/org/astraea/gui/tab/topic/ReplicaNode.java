@@ -17,6 +17,7 @@
 package org.astraea.gui.tab.topic;
 
 import java.time.Duration;
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -48,6 +49,7 @@ class ReplicaNode {
   static final String TOPIC_NAME_KEY = "topic";
   static final String PARTITION_KEY = "partition";
   static final String PATH_KEY = "path";
+  static final String STATE_KEY = "state";
   static final String LEADER_SIZE_KEY = "leader size";
   static final String PROGRESS_KEY = "progress";
 
@@ -64,16 +66,8 @@ class ReplicaNode {
               var result = new LinkedHashMap<String, Object>();
               result.put(TOPIC_NAME_KEY, replica.topic());
               result.put(PARTITION_KEY, replica.partition());
-              result.put("internal", replica.isInternal());
               result.put("broker", replica.brokerId());
-              if (replica.path() != null) result.put(PATH_KEY, replica.path());
-              result.put("isLeader", replica.isLeader());
-              result.put("isPreferredLeader", replica.isPreferredLeader());
-              result.put("isOffline", replica.isOffline());
-              result.put("isFuture", replica.isFuture());
-              result.put("inSync", replica.isSync());
-              result.put("isAdding", replica.isAdding());
-              result.put("isRemoving", replica.isRemoving());
+              result.put(STATE_KEY, state(replica));
               result.put("lag", replica.lag());
               result.put("size", DataSize.Byte.of(replica.size()));
               if (leaderSize > replica.size()) {
@@ -86,9 +80,28 @@ class ReplicaNode {
                             ? 100D
                             : ((double) replica.size() / (double) leaderSize) * 100));
               }
+              // the path is long, so it is the last column
+              if (replica.path() != null) result.put(PATH_KEY, replica.path());
               return result;
             })
         .collect(Collectors.toList());
+  }
+
+  /**
+   * @return the flags which are true. Showing each flag by a column makes the table too wide to
+   *     read.
+   */
+  static String state(Replica replica) {
+    var flags = new ArrayList<String>();
+    if (replica.isLeader()) flags.add("leader");
+    if (replica.isPreferredLeader()) flags.add("preferred");
+    if (replica.isSync()) flags.add("in-sync");
+    if (replica.isOffline()) flags.add("offline");
+    if (replica.isFuture()) flags.add("future");
+    if (replica.isAdding()) flags.add("adding");
+    if (replica.isRemoving()) flags.add("removing");
+    if (replica.isInternal()) flags.add("internal");
+    return String.join(", ", flags);
   }
 
   static Bi3Function<List<Map<String, Object>>, Argument, Logger, CompletionStage<Void>>

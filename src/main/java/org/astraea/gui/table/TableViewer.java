@@ -194,7 +194,7 @@ public interface TableViewer {
                 .max()
                 .orElse(0));
     // the wide content must not take the whole table
-    return Math.max(110, Math.min(length, 60) * 9 + 36);
+    return Math.max(80, Math.min(length, 60) * 9 + 36);
   }
 
   static TableViewer disableQuery() {
@@ -387,7 +387,7 @@ public interface TableViewer {
                               () -> {
                                 table.getColumns().setAll(columns);
                                 // few columns can share the width to avoid horizontal scrolling
-                                if (columns.size() <= 6)
+                                if (columns.size() <= 8)
                                   table.setColumnResizePolicy(
                                       TableView.CONSTRAINED_RESIZE_POLICY_FLEX_LAST_COLUMN);
                                 table.getItems().setAll(filteredData);

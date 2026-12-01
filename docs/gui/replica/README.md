@@ -8,11 +8,11 @@
 ![all replicas](replica_all.png)
 
 * 可以透過搜尋欄，增加查詢條件（支援Regex)
-* Ex: 下圖查詢`InSync=true` 的`replica`
+* `replica` 的各種狀態（leader、preferred、in-sync、offline、future、adding、removing、internal）合併顯示在 `state` 欄位，例如輸入 `state=*in-sync*` 或直接輸入 `in-sync` 查詢同步中的 `replica`（下圖為舊版畫面）
 
 ![syncing replicas](replica_inSync.png)
 
-* Ex: 下圖查詢`isOffice=false` 的`replica`
+* Ex: 輸入 `offline` 查詢下線的 `replica`（下圖為舊版畫面）
 ![offline replicas](replica_isOffline.png)
 
 ## 搬移 replicas
