@@ -16,80 +16,156 @@
  */
 package org.astraea.gui.tab;
 
-import java.util.Arrays;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.CompletableFuture;
-import java.util.stream.Collectors;
+import java.util.concurrent.CompletionStage;
+import javafx.application.Platform;
 import javafx.scene.Node;
-import org.astraea.common.MapUtils;
+import javafx.scene.control.Alert;
+import javafx.scene.control.Button;
+import javafx.scene.control.ButtonType;
+import javafx.stage.Window;
 import org.astraea.common.VersionUtils;
 import org.astraea.gui.Context;
-import org.astraea.gui.button.SelectBox;
+import org.astraea.gui.Updater;
 import org.astraea.gui.pane.FirstPart;
 import org.astraea.gui.pane.PaneBuilder;
+import org.astraea.gui.pane.SecondPart;
 
 public class AboutNode {
 
-  private enum Info {
-    Version(
-        "版本",
-        List.of(
-            MapUtils.of(
-                "version",
-                VersionUtils.VERSION,
-                "revision",
-                VersionUtils.REVISION,
-                "build date",
-                VersionUtils.DATE,
-                "web site",
-                "https://github.com/opensource4you/astraea"))),
-    Author(
-        "維護者",
-        List.of(
-            MapUtils.of(
-                "name",
-                "Claude",
-                "職責",
-                "唯一的維護者，不用睡覺也不領薪水",
-                "備註",
-                "review 還是得找人類，歷代人類維護者請見 README")));
+  static final String ITEM_KEY = "item";
+  static final String VALUE_KEY = "value";
+  static final String LATEST_KEY = "latest build";
 
-    private final String display;
+  /**
+   * @param latest the description of latest build
+   * @return all information about this application
+   */
+  static List<Map<String, Object>> result(String latest) {
+    var items = new LinkedHashMap<String, Object>();
+    items.put("version", VersionUtils.VERSION);
+    items.put("revision", VersionUtils.REVISION);
+    items.put("build date", VersionUtils.DATE);
+    items.put(LATEST_KEY, latest);
+    items.put("java", Runtime.version().toString());
+    items.put(
+        "file", Updater.runningJar().map(p -> p.toAbsolutePath().toString()).orElse("not a jar"));
+    items.put("web site", "https://github.com/opensource4you/astraea");
+    items.put("download", Updater.RELEASE_PAGE);
+    items.put("maintainer", "Claude（唯一的維護者，不用睡覺也不領薪水）");
+    items.put("note", "review 還是得找人類，歷代人類維護者請見 README");
+    var rows = new ArrayList<Map<String, Object>>();
+    items.forEach(
+        (item, value) -> {
+          var row = new LinkedHashMap<String, Object>();
+          row.put(ITEM_KEY, item);
+          row.put(VALUE_KEY, value);
+          rows.add(row);
+        });
+    return rows;
+  }
 
-    private final List<Map<String, Object>> tables;
+  /**
+   * @return the description of latest build. The failure is a part of description, since the page
+   *     must be available without network.
+   */
+  private static CompletionStage<String> latest() {
+    var jar = Updater.runningJar();
+    if (jar.isEmpty())
+      return CompletableFuture.completedFuture(
+          "unknown. The update is available only when running the jar");
+    return Updater.latest()
+        .thenApply(
+            build ->
+                Updater.upToDate(jar.get(), build)
+                    ? "up to date"
+                    : "new build is available (uploaded at "
+                        + build.updatedAt()
+                        + "). Click UPDATE to install it")
+        .exceptionally(e -> "unknown. Failed to check: " + message(e));
+  }
 
-    Info(String display, List<Map<String, Object>> tables) {
-      this.display = display;
-      this.tables = tables;
-    }
+  private static String message(Throwable e) {
+    var cause = e.getCause() != null ? e.getCause() : e;
+    return cause.getMessage() != null ? cause.getMessage() : cause.toString();
+  }
 
-    @Override
-    public String toString() {
-      return display;
-    }
+  private static CompletionStage<Boolean> confirm(Updater.Build build) {
+    var result = new CompletableFuture<Boolean>();
+    Platform.runLater(
+        () -> {
+          try {
+            var alert = new Alert(Alert.AlertType.CONFIRMATION);
+            Window.getWindows().stream()
+                .filter(Window::isFocused)
+                .findFirst()
+                .ifPresent(alert::initOwner);
+            alert.setTitle("UPDATE");
+            alert.setHeaderText("download the latest build and restart?");
+            alert.setContentText(
+                "The build uploaded at "
+                    + build.updatedAt()
+                    + " replaces the running file.\n"
+                    + "The application is restarted, so the local cluster is stopped.");
+            // restarting stops the local cluster, so pressing ENTER must not run it
+            ((Button) alert.getDialogPane().lookupButton(ButtonType.OK)).setDefaultButton(false);
+            ((Button) alert.getDialogPane().lookupButton(ButtonType.CANCEL)).setDefaultButton(true);
+            result.complete(alert.showAndWait().filter(b -> b == ButtonType.OK).isPresent());
+          } catch (Throwable e) {
+            result.completeExceptionally(e);
+          }
+        });
+    return result;
   }
 
   public static Node of(Context ignored) {
     var firstPart =
         FirstPart.builder()
-            .selectBox(
-                SelectBox.single(
-                    Arrays.stream(Info.values()).map(Info::toString).collect(Collectors.toList()),
-                    Info.values().length))
-            .clickName("DISPLAY")
-            .tableRefresher(
-                (argument, logger) ->
-                    CompletableFuture.completedFuture(
-                        argument.selectedKeys().stream()
-                            .flatMap(
-                                name ->
-                                    Arrays.stream(Info.values())
-                                        .filter(c -> c.toString().equals(name)))
-                            .findFirst()
-                            .orElse(Info.Version)
-                            .tables))
+            .clickName("REFRESH")
+            .tableRefresher((argument, logger) -> latest().thenApply(AboutNode::result))
             .build();
-    return PaneBuilder.of().firstPart(firstPart).build();
+    var secondPart =
+        SecondPart.builder()
+            .buttonName("UPDATE")
+            // the update has its own question
+            .selfConfirmed()
+            .action(
+                (items, inputs, logger) -> {
+                  var jar =
+                      Updater.runningJar()
+                          .orElseThrow(
+                              () ->
+                                  new IllegalArgumentException(
+                                      "the update is available only when running the jar."
+                                          + " Please download the latest build from "
+                                          + Updater.RELEASE_PAGE));
+                  return Updater.latest()
+                      .thenCompose(
+                          build -> {
+                            if (Updater.upToDate(jar, build)) {
+                              logger.log("this is already the latest build");
+                              return CompletableFuture.<Void>completedFuture(null);
+                            }
+                            return confirm(build)
+                                .thenCompose(
+                                    accepted -> {
+                                      if (!accepted)
+                                        return CompletableFuture.<Void>completedFuture(null);
+                                      logger.log("downloading " + build.url());
+                                      return Updater.replace(jar, build)
+                                          .thenAccept(
+                                              replaced -> {
+                                                logger.log("updated. restarting ...");
+                                                Updater.restart(replaced);
+                                              });
+                                    });
+                          });
+                })
+            .build();
+    return PaneBuilder.of().firstPart(firstPart).secondPart(secondPart).build();
   }
 }
