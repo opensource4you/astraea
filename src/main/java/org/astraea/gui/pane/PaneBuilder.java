@@ -34,7 +34,6 @@ import javafx.scene.Node;
 import javafx.scene.control.Alert;
 import javafx.scene.control.Button;
 import javafx.scene.control.ButtonType;
-import javafx.scene.control.ComboBox;
 import javafx.scene.control.Dialog;
 import javafx.scene.control.Label;
 import javafx.scene.control.TextField;
@@ -230,21 +229,16 @@ public class PaneBuilder {
     return this;
   }
 
-  /**
-   * users alter a value by choosing the cell, so there is no input under the table. The button is
-   * kept for the columns which are not shown by the table.
-   */
+  /** users alter a value by choosing the cell, so there is no input under the table. */
   private void editorPart(SecondPart secondPart) {
     tableViewer.editor(
         key -> {
           if (secondPart.editableKeys().contains(key)) alter(secondPart, key);
           else status.text("\"" + key + "\" can't be altered");
         });
-    var click = Click.of(secondPart.buttonName());
-    click.action(() -> alter(secondPart, null));
-    var hint = new Label("double-click a row to alter it, or click the button to choose a config");
+    var hint = new Label("double-click a row to alter it");
     hint.getStyleClass().add("total-label");
-    var box = hbox(List.of(click.node(), hint));
+    var box = hbox(List.of(hint));
     box.setAlignment(Pos.CENTER_LEFT);
     secondControl = box;
   }
@@ -252,7 +246,7 @@ public class PaneBuilder {
   /**
    * ask the new value and then run the action.
    *
-   * @param key to alter. null means users choose the key by dialog
+   * @param key to alter
    */
   private void alter(SecondPart secondPart, String key) {
     var items = tableViewer.filteredData();
@@ -260,26 +254,14 @@ public class PaneBuilder {
       status.text("there is no row to alter");
       return;
     }
-    var keys = new ComboBox<String>();
-    keys.getItems().addAll(secondPart.editableKeys().stream().sorted().toList());
-    if (key == null) keys.getSelectionModel().selectFirst();
-    else keys.getSelectionModel().select(key);
-    keys.setDisable(key != null);
-    keys.setMaxWidth(Double.MAX_VALUE);
-    var value = new TextField();
     // show the current value if all rows have the same value
-    Runnable current =
-        () -> {
-          var values =
-              items.stream()
-                  .map(item -> item.get(keys.getValue()))
-                  .map(v -> v == null ? "" : v.toString())
-                  .distinct()
-                  .toList();
-          value.setText(values.size() == 1 ? values.get(0) : "");
-        };
-    current.run();
-    keys.valueProperty().addListener((o, previous, now) -> current.run());
+    var values =
+        items.stream()
+            .map(item -> item.get(key))
+            .map(v -> v == null ? "" : v.toString())
+            .distinct()
+            .toList();
+    var value = new TextField(values.size() == 1 ? values.get(0) : "");
     var limit = 10;
     var targets =
         items.stream()
@@ -301,23 +283,20 @@ public class PaneBuilder {
     target.setWrapText(true);
     var note = new Label("the empty value restores the default");
     note.getStyleClass().add("total-label");
-    var content = new VBox(10, keys, value, target, note);
+    var content = new VBox(10, value, target, note);
     content.setPrefWidth(460);
     var dialog = new Dialog<ButtonType>();
     dialog.initOwner(root.getScene().getWindow());
     dialog.setTitle(secondPart.buttonName());
-    dialog.setHeaderText(key == null ? "choose the config to alter" : "alter " + key);
+    dialog.setHeaderText("alter " + key);
     dialog.getDialogPane().setContent(content);
     dialog.getDialogPane().getButtonTypes().addAll(ButtonType.OK, ButtonType.CANCEL);
     Platform.runLater(value::requestFocus);
     if (dialog.showAndWait().filter(button -> button == ButtonType.OK).isEmpty()) return;
-    var chosen = keys.getValue();
-    if (chosen == null) return;
     var text = value.getText() == null ? "" : value.getText().trim();
     var input =
         Argument.of(
-            List.of(),
-            Map.of(chosen, text.isEmpty() ? Optional.<String>empty() : Optional.of(text)));
+            List.of(), Map.of(key, text.isEmpty() ? Optional.<String>empty() : Optional.of(text)));
     status.cleanup();
     try {
       secondPart

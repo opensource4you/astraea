@@ -54,7 +54,7 @@
 各項屬性的意義 , 請參考 [Kafka官方網站](https://docs.confluent.io/platform/current/installation/configuration/topic-configs.html#confluent-key-schema-validation).
 
 ![topic_config](topic_config.png)
-* 在表格中雙擊（或按右鍵選 `alter`）要修改的參數，跳出的視窗會帶入目前的值，修改後按 OK 套用到表格顯示的所有 `topic`；清空代表恢復預設值。表格沒列出的參數可以點下方 `ALTER` 從選單挑選。broker、controller 與 cluster 的 `config` 頁面也是相同操作（下圖為舊版畫面）
+* 在表格中雙擊（或按右鍵選 `alter`）要修改的參數，跳出的視窗會帶入目前的值，修改後按 OK 套用到表格顯示的所有 `topic`；清空代表恢復預設值。broker、controller 與 cluster 的 `config` 頁面也是相同操作（下圖為舊版畫面）
 
 範例：篩選`topic=test1`套用以下設定
 ![topic_config_setting](topic_config_setting.png)

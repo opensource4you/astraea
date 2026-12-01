@@ -25,6 +25,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.TreeMap;
 import java.util.concurrent.CompletableFuture;
 import java.util.stream.Collectors;
 import javafx.geometry.Side;
@@ -119,9 +120,13 @@ public class ClusterNode {
                         .thenApply(
                             config -> {
                               var map = new LinkedHashMap<String, Object>();
-                              config.raw().entrySet().stream()
-                                  .sorted(Map.Entry.comparingByKey())
-                                  .forEach(entry -> map.put(entry.getKey(), entry.getValue()));
+                              map.put("target", "all brokers");
+                              // the configs which are not set yet are listed also, so users can
+                              // choose them from the table
+                              var all = new TreeMap<String, Object>();
+                              NodeConfigs.DYNAMICAL_CONFIGS.forEach(key -> all.put(key, ""));
+                              all.putAll(config.raw());
+                              map.putAll(all);
                               return List.of(map);
                             }))
             .build();
@@ -130,12 +135,16 @@ public class ClusterNode {
             .editableKeys(NodeConfigs.DYNAMICAL_CONFIGS)
             .buttonName("ALTER")
             .action(
-                (tables, input, logger) ->
-                    context
-                        .admin()
-                        .setClusterConfigs(input.nonEmptyTexts())
-                        .thenAccept(
-                            ignored -> logger.log("succeed to alter: " + input.nonEmptyTexts())))
+                (tables, input, logger) -> {
+                  if (input.nonEmptyTexts().isEmpty())
+                    throw new IllegalArgumentException(
+                        "removing the config of cluster is not supported yet");
+                  return context
+                      .admin()
+                      .setClusterConfigs(input.nonEmptyTexts())
+                      .thenAccept(
+                          ignored -> logger.log("succeed to alter: " + input.nonEmptyTexts()));
+                })
             .build();
     return PaneBuilder.of().firstPart(firstPart).secondPart(secondPart).build();
   }
