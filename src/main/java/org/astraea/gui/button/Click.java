@@ -65,6 +65,12 @@ public interface Click {
         if (Platform.isFxApplicationThread()) btn.setDisable(false);
         else Platform.runLater(() -> btn.setDisable(false));
       }
+
+      @Override
+      public void text(String text) {
+        if (Platform.isFxApplicationThread()) btn.setText(text);
+        else Platform.runLater(() -> btn.setText(text));
+      }
     };
   }
 
@@ -77,4 +83,7 @@ public interface Click {
   void disable();
 
   void enable();
+
+  /** change the text shown on the button */
+  void text(String text);
 }

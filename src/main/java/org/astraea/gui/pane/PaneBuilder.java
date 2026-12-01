@@ -21,6 +21,9 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.concurrent.CancellationException;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.atomic.AtomicReference;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 import javafx.application.Platform;
@@ -147,8 +150,15 @@ public class PaneBuilder {
     // the table gets all remaining space
     VBox.setVgrow(tableBlock, Priority.ALWAYS);
 
+    // the running action which can be stopped by users
+    var running = new AtomicReference<CompletableFuture<?>>();
     Runnable handler =
         () -> {
+          if (loading && part.cancellable()) {
+            var current = running.get();
+            if (current != null) current.cancel(false);
+            return;
+          }
           var invalidKeys = multiInput.map(MultiInput::invalidKeys).orElse(Set.of());
           if (!invalidKeys.isEmpty()) {
             status.text("please check fields: " + invalidKeys);
@@ -160,35 +170,47 @@ public class PaneBuilder {
                   part.selectBox().map(SelectBox::selectedKeys).orElse(List.of()),
                   multiInput.map(MultiInput::contents).orElse(Map.of()));
 
+          try {
+            var question = part.confirmation().map(f -> f.apply(argument));
+            if (question.isPresent() && !confirm(part.clickName(), question.get(), "")) return;
+          } catch (Exception e) {
+            status.error(e);
+            return;
+          }
+
           status.cleanup();
-          click.disable();
+          if (part.cancellable()) click.text("STOP");
+          else click.disable();
           loading = true;
           try {
             part.tipRefresher()
                 .apply(argument, status::append)
                 .whenComplete((tips, e) -> tableViewer.tip(tips));
-            part.tableRefresher()
-                .apply(argument, status::append)
-                .whenComplete(
-                    (data, e) -> {
-                      try {
-                        var hasData = data != null && !data.isEmpty();
-                        if (hasData) tableViewer.data(data);
-                        Platform.runLater(() -> showData(hasData));
-                        // tell users the query is done even if there is nothing to show
-                        if (e == null && !hasData && queryPage) status.text("no data");
-                        status.error(e);
-                      } catch (Exception e2) {
-                        status.error(e2);
-                      } finally {
-                        loading = false;
-                        click.enable();
-                      }
-                    });
+            var stage = part.tableRefresher().apply(argument, status::append);
+            running.set(stage.toCompletableFuture());
+            stage.whenComplete(
+                (data, e) -> {
+                  try {
+                    var hasData = data != null && !data.isEmpty();
+                    if (hasData) tableViewer.data(data);
+                    Platform.runLater(() -> showData(hasData));
+                    // tell users the query is done even if there is nothing to show
+                    if (e == null && !hasData && queryPage) status.text("no data");
+                    // the action stopped by users is not an error
+                    if (!(e instanceof CancellationException)) status.error(e);
+                  } catch (Exception e2) {
+                    status.error(e2);
+                  } finally {
+                    loading = false;
+                    click.text(part.clickName());
+                    click.enable();
+                  }
+                });
 
           } catch (Exception e) {
             status.error(e);
             loading = false;
+            click.text(part.clickName());
             click.enable();
           }
         };
@@ -264,12 +286,21 @@ public class PaneBuilder {
     if (!input.nonEmptyTexts().isEmpty()) lines.add("");
     input.nonEmptyTexts().forEach((key, value) -> lines.add(key + " = " + value));
 
+    return confirm(
+        action,
+        action + " the following " + items.size() + (items.size() == 1 ? " row?" : " rows?"),
+        String.join("\n", lines));
+  }
+
+  /**
+   * @return true if users accept the question
+   */
+  private boolean confirm(String title, String header, String content) {
     var alert = new Alert(Alert.AlertType.CONFIRMATION);
     alert.initOwner(root.getScene().getWindow());
-    alert.setTitle(action);
-    alert.setHeaderText(
-        action + " the following " + items.size() + (items.size() == 1 ? " row?" : " rows?"));
-    alert.setContentText(String.join("\n", lines));
+    alert.setTitle(title);
+    alert.setHeaderText(header);
+    alert.setContentText(content);
     // the action can't be undone, so pressing ENTER must not run it
     ((Button) alert.getDialogPane().lookupButton(ButtonType.OK)).setDefaultButton(false);
     ((Button) alert.getDialogPane().lookupButton(ButtonType.CANCEL)).setDefaultButton(true);

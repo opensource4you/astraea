@@ -5,6 +5,7 @@
 - [read](#read)
 - [write](#write)
 - [import csv](#import-csv)
+- [generate](#generate)
 
 ## read
 `read` 提供您調閱 `topic` 資料
@@ -38,3 +39,13 @@
 ![client_import_csv_setting](../client/client_import_csv_setting.png)
 套用後如下圖所示，可以讀取到剛寫入的資料
 ![client_import_csv_push](../client/client_import_csv_push.png)
+
+## generate
+
+`generate` 提供您快速寫入指定總量的隨機資料，方便驗證叢集行為
+
+* `size` 為要寫入的總量，例如 `500MB`、`1GB`
+* `record size` 為每筆資料的大小，預設 `1KB`
+* `keys` 為不同 key 的數量，留空代表不帶 key
+* 寫入過程中可以點擊 `STOP` 中止
+* 資料內容為隨機位元組，幾乎無法壓縮。此功能只用來準備資料，顯示的速率不適合當作效能評測

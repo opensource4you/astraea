@@ -22,6 +22,7 @@ import java.util.Optional;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionStage;
 import java.util.function.BiFunction;
+import java.util.function.Function;
 import org.astraea.gui.Logger;
 import org.astraea.gui.button.SelectBox;
 import org.astraea.gui.text.TextInput;
@@ -39,6 +40,8 @@ public class FirstPart {
           Argument, Logger, CompletionStage<Map<String, List<Map<String, Object>>>>>
       tableRefresher;
   private final BiFunction<Argument, Logger, CompletionStage<Map<String, String>>> tipRefresher;
+  private final Optional<Function<Argument, String>> confirmation;
+  private final boolean cancellable;
 
   public FirstPart(
       Optional<SelectBox> selectBox,
@@ -46,7 +49,11 @@ public class FirstPart {
       String clickName,
       BiFunction<Argument, Logger, CompletionStage<Map<String, List<Map<String, Object>>>>>
           tableRefresher,
-      BiFunction<Argument, Logger, CompletionStage<Map<String, String>>> tipRefresher) {
+      BiFunction<Argument, Logger, CompletionStage<Map<String, String>>> tipRefresher,
+      Optional<Function<Argument, String>> confirmation,
+      boolean cancellable) {
+    this.confirmation = confirmation;
+    this.cancellable = cancellable;
     this.selectBox = selectBox;
     this.textInputs = textInputs;
     this.clickName = clickName;
@@ -75,6 +82,22 @@ public class FirstPart {
     return tipRefresher;
   }
 
+  /**
+   * @return the function to generate the question shown to users before running the action. The
+   *     action is not executed if users reject it.
+   */
+  public Optional<Function<Argument, String>> confirmation() {
+    return confirmation;
+  }
+
+  /**
+   * @return true if users can stop the running action. The action must stop when the returned stage
+   *     is cancelled.
+   */
+  public boolean cancellable() {
+    return cancellable;
+  }
+
   public static class Builder {
     private Builder() {}
 
@@ -85,6 +108,18 @@ public class FirstPart {
         tablesRefresher = (i, y) -> CompletableFuture.completedFuture(Map.of());
     private BiFunction<Argument, Logger, CompletionStage<Map<String, String>>> tipRefresher =
         (i, y) -> CompletableFuture.completedFuture(Map.of());
+    private Optional<Function<Argument, String>> confirmation = Optional.empty();
+    private boolean cancellable = false;
+
+    public Builder confirmation(Function<Argument, String> confirmation) {
+      this.confirmation = Optional.of(confirmation);
+      return this;
+    }
+
+    public Builder cancellable() {
+      this.cancellable = true;
+      return this;
+    }
 
     public Builder selectBox(SelectBox selectBox) {
       this.selectBox = Optional.of(selectBox);
@@ -104,10 +139,18 @@ public class FirstPart {
     public Builder tableRefresher(
         BiFunction<Argument, Logger, CompletionStage<List<Map<String, Object>>>> tableRefresher) {
       return tablesRefresher(
-          (argument, logger) ->
-              tableRefresher
-                  .apply(argument, logger)
-                  .thenApply(r -> r.isEmpty() ? Map.of() : Map.of("basic", r)));
+          (argument, logger) -> {
+            var source = tableRefresher.apply(argument, logger).toCompletableFuture();
+            var result =
+                source.<Map<String, List<Map<String, Object>>>>thenApply(
+                    r -> r.isEmpty() ? Map.of() : Map.of("basic", r));
+            // cancelling the result must stop the source, since the source is the running action
+            result.whenComplete(
+                (r, e) -> {
+                  if (result.isCancelled()) source.cancel(false);
+                });
+            return result;
+          });
     }
 
     public Builder tablesRefresher(
@@ -124,7 +167,14 @@ public class FirstPart {
     }
 
     public FirstPart build() {
-      return new FirstPart(selectBox, textInputs, clickName, tablesRefresher, tipRefresher);
+      return new FirstPart(
+          selectBox,
+          textInputs,
+          clickName,
+          tablesRefresher,
+          tipRefresher,
+          confirmation,
+          cancellable);
     }
   }
 }

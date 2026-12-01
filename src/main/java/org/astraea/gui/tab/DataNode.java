@@ -17,6 +17,7 @@
 package org.astraea.gui.tab;
 
 import java.io.FileReader;
+import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDateTime;
@@ -27,8 +28,11 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Random;
 import java.util.Set;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.CompletionStage;
+import java.util.concurrent.atomic.AtomicReference;
 import java.util.stream.Collectors;
 import javafx.geometry.Side;
 import javafx.scene.Node;
@@ -43,6 +47,7 @@ import org.astraea.common.producer.Producer;
 import org.astraea.common.producer.Record;
 import org.astraea.common.producer.Serializer;
 import org.astraea.gui.Context;
+import org.astraea.gui.Logger;
 import org.astraea.gui.button.SelectBox;
 import org.astraea.gui.pane.FirstPart;
 import org.astraea.gui.pane.PaneBuilder;
@@ -312,13 +317,172 @@ public final class DataNode {
     return PaneBuilder.of().firstPart(firstPart).build();
   }
 
+  /**
+   * @param text the size described by users
+   * @return the bytes of size
+   */
+  static long bytes(String text) {
+    try {
+      var bytes = DataSize.of(text.trim()).bytes();
+      if (bytes <= 0) throw new IllegalArgumentException("the size must be bigger than zero");
+      return bytes;
+    } catch (IllegalArgumentException e) {
+      throw new IllegalArgumentException(
+          "invalid size: \"" + text + "\". Please use the format like 500MB or 1GB");
+    }
+  }
+
+  /**
+   * write the random data to the topic. The random data is hard to compress, so the size on disk is
+   * close to the expected size.
+   *
+   * @param bootstrapServers to connect. It is resolved by the writer thread
+   * @param topic to write
+   * @param totalBytes the total size of values
+   * @param recordBytes the size of each value
+   * @param keys the number of distinct keys. Zero means the records have no key
+   * @param logger to show the progress
+   * @return the summary of written data. Cancelling the future stops the writes.
+   */
+  static CompletableFuture<List<Map<String, Object>>> generate(
+      CompletionStage<String> bootstrapServers,
+      String topic,
+      long totalBytes,
+      int recordBytes,
+      int keys,
+      Logger logger) {
+    var result = new CompletableFuture<List<Map<String, Object>>>();
+    var thread =
+        new Thread(
+            () -> {
+              var failure = new AtomicReference<Throwable>();
+              var start = System.nanoTime();
+              var sentBytes = 0L;
+              var records = 0L;
+              try (var producer = Producer.of(bootstrapServers.toCompletableFuture().join())) {
+                var random = new Random();
+                var nextReport = totalBytes / 10;
+                while (sentBytes < totalBytes && !result.isDone() && failure.get() == null) {
+                  var value = new byte[(int) Math.min(recordBytes, totalBytes - sentBytes)];
+                  random.nextBytes(value);
+                  var builder = Record.builder().topic(topic).value(value);
+                  if (keys > 0)
+                    builder.key(("key-" + (records % keys)).getBytes(StandardCharsets.UTF_8));
+                  producer
+                      .send(builder.build())
+                      .whenComplete(
+                          (metadata, e) -> {
+                            if (e != null) failure.compareAndSet(null, e);
+                          });
+                  sentBytes += value.length;
+                  records += 1;
+                  if (sentBytes >= nextReport && sentBytes < totalBytes) {
+                    logger.log(progress(sentBytes, totalBytes, System.nanoTime() - start));
+                    nextReport += totalBytes / 10;
+                  }
+                }
+                // closing producer waits for all sent records
+              } catch (Throwable e) {
+                failure.compareAndSet(null, e);
+              }
+              var elapsed = System.nanoTime() - start;
+              if (failure.get() != null) {
+                result.completeExceptionally(failure.get());
+                return;
+              }
+              if (result.isCancelled()) {
+                logger.log("stopped. " + progress(sentBytes, totalBytes, elapsed));
+                return;
+              }
+              var row = new LinkedHashMap<String, Object>();
+              row.put("topic", topic);
+              row.put("records", records);
+              row.put("size", DataSize.Byte.of(sentBytes));
+              row.put("elapsed", String.format("%.1fs", elapsed / 1_000_000_000D));
+              row.put("rate", rate(sentBytes, elapsed));
+              result.complete(List.of(row));
+            },
+            "astraea-data-generator");
+    thread.setDaemon(true);
+    thread.start();
+    return result;
+  }
+
+  private static String rate(long bytes, long elapsedNanos) {
+    return DataSize.Byte.of((long) (bytes / Math.max(0.001, elapsedNanos / 1_000_000_000D))) + "/s";
+  }
+
+  private static String progress(long sentBytes, long totalBytes, long elapsedNanos) {
+    return "wrote "
+        + DataSize.Byte.of(sentBytes)
+        + " of "
+        + DataSize.Byte.of(totalBytes)
+        + " ("
+        + (sentBytes * 100 / totalBytes)
+        + "%, "
+        + rate(sentBytes, elapsedNanos)
+        + ")";
+  }
+
+  private static Node generateNode(Context context) {
+    var topicKey = "topic";
+    var sizeKey = "size";
+    var recordSizeKey = "record size";
+    var keysKey = "keys";
+    var multiInput =
+        List.of(
+            TextInput.required(topicKey, EditableText.singleLine().build()),
+            TextInput.required(
+                sizeKey, EditableText.singleLine().hint("total size, like 500MB or 1GB").build()),
+            TextInput.of(recordSizeKey, EditableText.singleLine().defaultValue("1KB").build()),
+            TextInput.of(
+                keysKey,
+                EditableText.singleLine()
+                    .onlyNumber()
+                    .hint("number of distinct keys. empty means no key")
+                    .build()));
+    var firstPart =
+        FirstPart.builder()
+            .textInputs(multiInput)
+            .clickName("GENERATE")
+            .cancellable()
+            .confirmation(
+                argument -> {
+                  var total = bytes(argument.nonEmptyTexts().get(sizeKey));
+                  var record = bytes(argument.get(recordSizeKey).orElse("1KB"));
+                  return "write "
+                      + DataSize.Byte.of(total)
+                      + " of random data (about "
+                      + Math.max(1, total / record)
+                      + " records) to topic \""
+                      + argument.nonEmptyTexts().get(topicKey)
+                      + "\"?";
+                })
+            .tableRefresher(
+                (argument, logger) -> {
+                  var topic = argument.nonEmptyTexts().get(topicKey);
+                  var total = bytes(argument.nonEmptyTexts().get(sizeKey));
+                  var record = bytes(argument.get(recordSizeKey).orElse("1KB"));
+                  if (record > Integer.MAX_VALUE)
+                    throw new IllegalArgumentException("the record size is too large");
+                  var keys = argument.get(keysKey).map(Integer::parseInt).orElse(0);
+                  // the returned future must be the one created by generate, since cancelling it
+                  // is the only way to stop the writes
+                  return generate(
+                      context.admin().bootstrapServers(), topic, total, (int) record, keys, logger);
+                })
+            .build();
+    return PaneBuilder.of().firstPart(firstPart).build();
+  }
+
   public static Node of(Context context) {
     return Slide.of(
             Side.TOP,
             MapUtils.of(
                 "read", readNode(context),
                 "write", writeNode(context),
-                "import csv", csvNode(context)))
+                "import csv", csvNode(context),
+                "generate", generateNode(context)))
         .node();
   }
 
