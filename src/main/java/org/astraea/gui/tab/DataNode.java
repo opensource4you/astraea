@@ -31,6 +31,7 @@ import java.util.Optional;
 import java.util.Random;
 import java.util.Set;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.CompletionException;
 import java.util.concurrent.CompletionStage;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.stream.Collectors;
@@ -126,43 +127,93 @@ public final class DataNode {
                     context
                         .admin()
                         .bootstrapServers()
-                        .thenApply(
-                            s -> {
-                              var converter = JsonConverter.defaultConverter();
-                              try (var producer =
-                                  Producer.builder()
-                                      .bootstrapServers(s)
-                                      .keySerializer(Serializer.STRING)
-                                      .build()) {
-                                var topics =
-                                    Set.copyOf(
-                                        Arrays.asList(
-                                            argument
-                                                .nonEmptyTexts()
-                                                .get(TOPIC_NAMES_KEY)
-                                                .split(",")));
-
-                                var isJson = argument.nonEmptyTexts().containsValue("json");
-                                records.forEach(
-                                    record -> {
-                                      var key =
-                                          isJson
-                                              ? converter.toJson(record)
-                                              : record.values().stream()
-                                                  .map(Object::toString)
-                                                  .collect(Collectors.joining(","));
-                                      topics.forEach(
-                                          t ->
-                                              producer.send(
-                                                  Record.builder().topic(t).key(key).build()));
-                                    });
-                                producer.flush();
-                                logger.log("succeed to push " + records.size());
-                              }
-                              return null;
-                            }))
+                        .thenAcceptAsync(
+                            servers ->
+                                logger.log(
+                                    pushCsv(
+                                        servers,
+                                        records,
+                                        Set.copyOf(
+                                            Arrays.asList(
+                                                argument
+                                                    .nonEmptyTexts()
+                                                    .get(TOPIC_NAMES_KEY)
+                                                    .split(","))),
+                                        argument.nonEmptyTexts().containsValue("json")))))
             .build();
     return PaneBuilder.of().firstPart(firstPart).secondPart(secondPart).build();
+  }
+
+  static String pushCsv(
+      String bootstrapServers,
+      List<Map<String, Object>> records,
+      Set<String> topics,
+      boolean isJson) {
+    record Delivery(int row, String topic, CompletableFuture<?> result) {}
+    var converter = JsonConverter.defaultConverter();
+    long succeeded = 0;
+    long failed = 0;
+    String firstFailure = null;
+    Throwable cause = null;
+    try (var producer =
+        Producer.builder()
+            .bootstrapServers(bootstrapServers)
+            .keySerializer(Serializer.STRING)
+            .build()) {
+      var rows = records.iterator();
+      var row = 0;
+      var stopped = false;
+      while (!stopped && rows.hasNext()) {
+        // Keep sends pipelined without retaining every delivery in a large CSV import.
+        var pending = new ArrayList<Delivery>();
+        do {
+          var record = rows.next();
+          row++;
+          var key =
+              isJson
+                  ? converter.toJson(record)
+                  : record.values().stream().map(Object::toString).collect(Collectors.joining(","));
+          for (var topic : topics) {
+            try {
+              var result = producer.send(Record.builder().topic(topic).key(key).build());
+              pending.add(new Delivery(row, topic, result.toCompletableFuture()));
+            } catch (RuntimeException e) {
+              pending.add(new Delivery(row, topic, CompletableFuture.failedFuture(e)));
+              stopped = true;
+              break;
+            }
+          }
+        } while (!stopped && rows.hasNext() && pending.size() < 256);
+        for (var delivery : pending) {
+          try {
+            delivery.result().join();
+            succeeded++;
+          } catch (CompletionException e) {
+            failed++;
+            if (firstFailure == null) {
+              firstFailure = "selected row " + delivery.row() + " for topic " + delivery.topic();
+              cause = e.getCause();
+            }
+          }
+        }
+      }
+      if (firstFailure != null) {
+        long skipped = (long) records.size() * topics.size() - succeeded - failed;
+        throw new IllegalStateException(
+            "CSV push: "
+                + succeeded
+                + " succeeded, "
+                + failed
+                + " failed"
+                + (skipped == 0 ? "" : ", " + skipped + " not attempted")
+                + ". First failure at "
+                + firstFailure
+                + ": "
+                + cause,
+            cause);
+      }
+      return "succeed to push " + succeeded;
+    }
   }
 
   private static Node readNode(Context context) {

@@ -16,14 +16,19 @@
  */
 package org.astraea.gui.tab;
 
+import java.nio.charset.StandardCharsets;
 import java.time.Duration;
+import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.CancellationException;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.TimeUnit;
+import org.apache.kafka.common.errors.RecordTooLargeException;
 import org.astraea.common.Utils;
 import org.astraea.common.admin.Admin;
 import org.astraea.common.admin.Partition;
+import org.astraea.common.admin.TopicPartition;
 import org.astraea.it.Service;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.Assertions;
@@ -45,6 +50,57 @@ public class DataNodeTest {
     Assertions.assertThrows(IllegalArgumentException.class, () -> DataNode.bytes("abc"));
     Assertions.assertThrows(IllegalArgumentException.class, () -> DataNode.bytes("1G"));
     Assertions.assertThrows(IllegalArgumentException.class, () -> DataNode.bytes("0MB"));
+  }
+
+  @Test
+  void testPushCsvToMultipleTopics() {
+    var topics = Set.of(Utils.randomString(), Utils.randomString());
+    try (var admin = Admin.of(SERVICE.bootstrapServers())) {
+      for (var topic : topics) {
+        admin.creator().topic(topic).numberOfPartitions(1).run().toCompletableFuture().join();
+      }
+      var status =
+          DataNode.pushCsv(
+              SERVICE.bootstrapServers(), List.of(Map.of("name", "test")), topics, true);
+      Assertions.assertEquals("succeed to push 2", status);
+
+      var partitions = admin.topicPartitions(topics).toCompletableFuture().join();
+      var received =
+          admin.latestRecords(partitions, 1, Duration.ofSeconds(10)).toCompletableFuture().join();
+      for (var topic : topics) {
+        var records = received.get(TopicPartition.of(topic, 0));
+        Assertions.assertNotNull(records, topic);
+        Assertions.assertEquals(1, records.size());
+        Assertions.assertEquals(
+            "{\"name\":\"test\"}", new String(records.get(0).key(), StandardCharsets.UTF_8));
+      }
+    }
+  }
+
+  @Test
+  void testPushCsvPartialFailure() {
+    var topic = Utils.randomString();
+    try (var admin = Admin.of(SERVICE.bootstrapServers())) {
+      admin.creator().topic(topic).numberOfPartitions(1).run().toCompletableFuture().join();
+      // The first record exceeds the producer's default max.request.size of 1 MiB.
+      var rows =
+          List.<Map<String, Object>>of(
+              Map.of("key", "x".repeat(2 * 1024 * 1024)), Map.of("key", "ok"));
+      var failure =
+          Assertions.assertThrows(
+              IllegalStateException.class,
+              () -> DataNode.pushCsv(SERVICE.bootstrapServers(), rows, Set.of(topic), false));
+      Assertions.assertTrue(
+          failure.getMessage().contains("1 succeeded, 1 failed"), failure::getMessage);
+      Assertions.assertTrue(
+          failure.getMessage().contains("selected row 1 for topic " + topic), failure::getMessage);
+      Assertions.assertInstanceOf(RecordTooLargeException.class, failure.getCause());
+
+      var partition = TopicPartition.of(topic, 0);
+      Assertions.assertEquals(
+          Map.of(partition, 1L),
+          admin.latestOffsets(Set.of(partition)).toCompletableFuture().join());
+    }
   }
 
   @Test
