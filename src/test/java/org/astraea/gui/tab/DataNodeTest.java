@@ -17,6 +17,7 @@
 package org.astraea.gui.tab;
 
 import java.time.Duration;
+import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.CancellationException;
 import java.util.concurrent.CompletableFuture;
@@ -104,5 +105,30 @@ public class DataNodeTest {
       Assertions.assertTrue(stable);
       Assertions.assertTrue(previous * 1000 < expected);
     }
+  }
+
+  @Test
+  void testMatchedTopics() {
+    var names = Set.of("orders", "payments", "payment-refunds", "a.b", "axb");
+    Assertions.assertEquals(names, DataNode.matchedTopics(names, Optional.empty()));
+    Assertions.assertEquals(names, DataNode.matchedTopics(names, Optional.of(" , ")));
+    Assertions.assertEquals(Set.of("orders"), DataNode.matchedTopics(names, Optional.of("orders")));
+    Assertions.assertEquals(
+        Set.of("orders", "payments", "payment-refunds"),
+        DataNode.matchedTopics(names, Optional.of("orders, payment*")));
+    // the dot is a part of name rather than a wildcard
+    Assertions.assertEquals(Set.of("a.b"), DataNode.matchedTopics(names, Optional.of("a.b")));
+    Assertions.assertThrows(
+        IllegalArgumentException.class,
+        () -> DataNode.matchedTopics(names, Optional.of("nothing*")));
+  }
+
+  @Test
+  void testCheckInputs() {
+    Assertions.assertNull(DataNode.checkDuration("3s"));
+    Assertions.assertNull(DataNode.checkDuration("500ms"));
+    Assertions.assertNotNull(DataNode.checkDuration("soon"));
+    Assertions.assertNull(DataNode.checkSize("500MB"));
+    Assertions.assertNotNull(DataNode.checkSize("big"));
   }
 }

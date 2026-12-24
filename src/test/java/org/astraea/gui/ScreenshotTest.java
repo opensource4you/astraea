@@ -257,6 +257,10 @@ public class ScreenshotTest {
     Assertions.assertNotEquals(style, onFx(() -> scene.getRoot().getStyle()));
     press(scene, KeyCode.DIGIT0, false, true, false);
     Assertions.assertEquals(style, onFx(() -> scene.getRoot().getStyle()));
+    // the choices of users are remembered
+    Assertions.assertEquals("broker", Ui.preferences().get(Preferences.LAST_PAGE, ""));
+    Assertions.assertEquals("dark", Ui.preferences().get(Preferences.THEME, ""));
+    Assertions.assertFalse(Ui.preferences().get(Preferences.SIDEBAR_COLLAPSED, true));
     // F5 reloads the page
     press(scene, KeyCode.F5, false, false, false);
     Assertions.assertEquals(List.of(), errors(scene));
@@ -703,6 +707,13 @@ public class ScreenshotTest {
       settle(scene);
       snapshot(scene, dir, "03-overview");
       errors(scene).forEach(error -> failures.add("overview: " + error));
+      // the window tells users which cluster is connected
+      Assertions.assertTrue(
+          onFx(() -> stageRef.get().getTitle()).contains(service.bootstrapServers()),
+          onFx(() -> stageRef.get().getTitle()));
+      // the connection is remembered
+      Assertions.assertEquals(
+          service.bootstrapServers(), Ui.preferences().connections().get(0).bootstrapServers());
 
       // all pages and all tabs
       var items = onFx(() -> find(scene, ".sidebar-item", ToggleButton.class, t -> true));
