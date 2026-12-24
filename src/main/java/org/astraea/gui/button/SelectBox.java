@@ -57,6 +57,14 @@ public interface SelectBox {
   }
 
   static SelectBox multi(List<String> keys, int sizeOfColumns) {
+    return multi(keys, sizeOfColumns, List.of());
+  }
+
+  /**
+   * @param selected the keys checked at the beginning, so the page has something to show before
+   *     users make a choice
+   */
+  static SelectBox multi(List<String> keys, int sizeOfColumns, Collection<String> selected) {
     var selectedKeys = Collections.synchronizedCollection(new ArrayList<String>());
     var items =
         keys.stream()
@@ -72,6 +80,9 @@ public interface SelectBox {
                   return box;
                 })
             .toList();
+    items.stream()
+        .filter(box -> selected.contains(box.getText()))
+        .forEach(b -> b.setSelected(true));
     var node = grid(items.stream().map(m -> (Node) m).collect(Collectors.toList()), sizeOfColumns);
     return of(() -> selectedKeys, node);
   }

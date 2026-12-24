@@ -50,7 +50,7 @@
 - broker topic
 
 ![broker-metrics 1](broker_metrics_1.png)
-*查看`host`的資訊（舊版畫面）*
+*進入頁面時預設勾選 `info`，可再勾選其他種類*
 
 ### folders
 

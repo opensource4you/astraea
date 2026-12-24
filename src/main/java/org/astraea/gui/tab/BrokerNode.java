@@ -211,7 +211,9 @@ public class BrokerNode {
     var selectBox =
         SelectBox.multi(
             Arrays.stream(MetricType.values()).map(Enum::toString).collect(Collectors.toList()),
-            MetricType.values().length / 2);
+            MetricType.values().length / 2,
+            // the page shows the first kind of metrics instead of nothing
+            List.of(MetricType.values()[0].toString()));
 
     var firstPart =
         FirstPart.builder()
