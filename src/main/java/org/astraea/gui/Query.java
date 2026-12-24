@@ -68,6 +68,8 @@ public interface Query {
             .flatMap(
                 string -> {
                   var notEqual = string.indexOf("!=");
+                  if (notEqual == 0)
+                    throw new IllegalArgumentException("incomplete query: " + string);
                   if (notEqual > 0) {
                     // "key!=value" matches the rows which are not matched by "key=value"
                     var positive =

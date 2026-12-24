@@ -62,7 +62,7 @@ public class ReplicaNodeTest {
       var log = new AtomicReference<String>();
       var f = action.apply(List.of(), Argument.of(List.of(), Map.of()), log::set);
       Assertions.assertTrue(f.toCompletableFuture().isDone());
-      Assertions.assertEquals("nothing to alert", log.get());
+      Assertions.assertEquals("nothing to alter", log.get());
 
       var f2 =
           action.apply(
