@@ -1,0 +1,32 @@
+# Walk through all pages of GUI and upload the screenshots, so the reviewers can see the GUI
+# without building it.
+
+name: Screenshots
+
+on:
+  push:
+  workflow_dispatch:
+
+concurrency:
+  group: screenshots-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  screenshots:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: 25
+      - name: take screenshots
+        run: |
+          xvfb-run -a -s "-screen 0 1600x1000x24" ./gradlew test --tests ScreenshotTest \
+            -Pscreenshots="$PWD/build/screenshots" --no-daemon --console plain
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: screenshots
+          path: build/screenshots
+          if-no-files-found: warn

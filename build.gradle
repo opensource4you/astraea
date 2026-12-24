@@ -142,6 +142,11 @@ tasks.named('test') {
 
     minHeapSize = "1024m"
     maxHeapSize = "2048m"
+
+    // the folder to save the screenshots of GUI (see ScreenshotTest)
+    if (project.hasProperty('screenshots')) {
+        systemProperty 'astraea.screenshots', project.property('screenshots')
+    }
 }
 
 private String exec(String[] args) {
