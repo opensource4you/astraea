@@ -515,22 +515,22 @@
   -fx-padding: 1 8 1 8;
 }
 
-.tag.accent {
+.tag-accent {
   -fx-background-color: -color-accent-subtle;
   -fx-text-fill: -color-accent-fg;
 }
 
-.tag.success {
+.tag-success {
   -fx-background-color: -color-success-subtle;
   -fx-text-fill: -color-success-fg;
 }
 
-.tag.warning {
+.tag-warning {
   -fx-background-color: -color-warning-subtle;
   -fx-text-fill: -color-warning-fg;
 }
 
-.tag.danger {
+.tag-danger {
   -fx-background-color: -color-danger-subtle;
   -fx-text-fill: -color-danger-fg;
 }

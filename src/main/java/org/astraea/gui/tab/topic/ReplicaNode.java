@@ -38,6 +38,7 @@ import javafx.scene.control.ComboBox;
 import javafx.scene.control.Dialog;
 import javafx.scene.control.Label;
 import javafx.scene.layout.GridPane;
+import javafx.scene.layout.Region;
 import javafx.scene.layout.VBox;
 import org.astraea.common.DataSize;
 import org.astraea.common.MapUtils;
@@ -300,6 +301,9 @@ class ReplicaNode {
                                   .mapToLong(TopicPartitionPath::size)
                                   .sum()));
               hosted.getStyleClass().add("text-muted");
+              // the names are short, so they are never cut
+              check.setMinWidth(Region.USE_PREF_SIZE);
+              hosted.setMinWidth(Region.USE_PREF_SIZE);
               var folder = new ComboBox<String>();
               folder.getItems().add(anyFolder);
               folder.getItems().addAll(broker.dataFolders().stream().sorted().toList());

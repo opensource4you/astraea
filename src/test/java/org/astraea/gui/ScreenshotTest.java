@@ -35,15 +35,21 @@ import javafx.application.Platform;
 import javafx.event.Event;
 import javafx.scene.Node;
 import javafx.scene.Scene;
+import javafx.scene.control.Button;
 import javafx.scene.control.ButtonBase;
+import javafx.scene.control.ButtonType;
+import javafx.scene.control.DialogPane;
 import javafx.scene.control.Label;
+import javafx.scene.control.MenuButton;
 import javafx.scene.control.TableView;
 import javafx.scene.control.TextField;
 import javafx.scene.control.ToggleButton;
+import javafx.scene.input.ContextMenuEvent;
 import javafx.scene.input.KeyCode;
 import javafx.scene.input.KeyEvent;
 import javafx.scene.layout.BorderPane;
 import javafx.stage.Stage;
+import javafx.stage.Window;
 import javax.imageio.ImageIO;
 import org.astraea.common.admin.Admin;
 import org.astraea.common.consumer.Consumer;
@@ -256,6 +262,272 @@ public class ScreenshotTest {
     Assertions.assertEquals(List.of(), errors(scene));
   }
 
+  /** the action showing a dialog blocks the caller, so it is not waited. */
+  private static void fireLater(Scene scene, String selector, Predicate<ButtonBase> filter) {
+    Platform.runLater(
+        () ->
+            find(scene, selector, ButtonBase.class, filter).stream()
+                .findFirst()
+                .orElseThrow(() -> new AssertionError("no button is matched by " + selector))
+                .fire());
+  }
+
+  /**
+   * @return the dialog shown above the main window
+   */
+  private static Scene dialog(Scene main) throws Exception {
+    for (var count = 0; count < 50; count++) {
+      var found =
+          onFx(
+              () ->
+                  Window.getWindows().stream()
+                      .filter(w -> w instanceof Stage && w.isShowing() && w.getScene() != main)
+                      .map(Window::getScene)
+                      .findFirst());
+      if (found.isPresent()) {
+        sleep(600);
+        return found.get();
+      }
+      sleep(200);
+    }
+    throw new AssertionError("no dialog is shown");
+  }
+
+  private static Button dialogButton(Scene dialog, ButtonType type) {
+    return (Button) ((DialogPane) dialog.getRoot()).lookupButton(type);
+  }
+
+  private static void closeDialog(Scene main, Scene dialog, ButtonType type) throws Exception {
+    runFx(() -> dialogButton(dialog, type).fire());
+    settle(main);
+  }
+
+  private static TextField field(Scene scene, String prompt) {
+    return find(
+            scene,
+            ".text-field",
+            TextField.class,
+            t -> t.getPromptText() != null && t.getPromptText().startsWith(prompt))
+        .stream()
+        .findFirst()
+        .orElseThrow(() -> new AssertionError("no field has the prompt: " + prompt));
+  }
+
+  private static TextField filter(Scene scene) {
+    return find(scene, ".query-field", TextField.class, t -> true).stream()
+        .findFirst()
+        .orElseThrow(() -> new AssertionError("no filter"));
+  }
+
+  @SuppressWarnings("rawtypes")
+  private static TableView table(Scene scene) {
+    return find(scene, ".table-view", TableView.class, t -> true).stream()
+        .findFirst()
+        .orElseThrow(() -> new AssertionError("no table"));
+  }
+
+  private static int rows(Scene scene) throws Exception {
+    return onFx(
+        () ->
+            find(scene, ".table-view", TableView.class, t -> true).stream()
+                .findFirst()
+                .map(t -> t.getItems().size())
+                .orElse(0));
+  }
+
+  /** the things users do most: create, find, alter and delete. */
+  private static void interactions(Scene scene, Path dir, String bootstrapServers)
+      throws Exception {
+    // ---------------------------------[create a topic]---------------------------------//
+    Ui.navigator().open("topic", "create", null);
+    settle(scene);
+    runFx(
+        () -> {
+          field(scene, "letters, digits").setText("demo-created");
+          field(scene, "1 if empty. It can't").setText("9");
+        });
+    fire(scene, ".button", b -> "CREATE".equals(b.getText()));
+    settle(scene);
+    Assertions.assertTrue(
+        errors(scene).stream().anyMatch(e -> e.contains("exceeds the number of brokers")),
+        "errors: " + errors(scene));
+    snapshot(scene, dir, "70-create-topic-rejected");
+    runFx(
+        () -> {
+          field(scene, "1 if empty. It can't").setText("3");
+          field(scene, "1 if empty").setText("4");
+        });
+    fire(scene, ".button", b -> "CREATE".equals(b.getText()));
+    sleep(2500);
+    settle(scene);
+    // the new topic is shown after creating it
+    Assertions.assertTrue(title(scene).endsWith("topics"), title(scene));
+    Assertions.assertEquals("topic=demo-created", onFx(() -> filter(scene).getText()));
+    Assertions.assertEquals(1, rows(scene));
+    snapshot(scene, dir, "71-topic-created");
+
+    // ---------------------------------[links between pages]---------------------------------//
+    runFx(
+        () -> {
+          var table = table(scene);
+          table.requestFocus();
+          table.getSelectionModel().select(0);
+          Event.fireEvent(
+              table,
+              new ContextMenuEvent(
+                  ContextMenuEvent.CONTEXT_MENU_REQUESTED, 10, 10, 100, 100, true, null));
+          var menu = table.getContextMenu();
+          var texts = menu.getItems().stream().map(i -> String.valueOf(i.getText())).toList();
+          Assertions.assertTrue(texts.contains("details"), texts.toString());
+          Assertions.assertTrue(texts.contains("copy row as JSON"), texts.toString());
+          menu.getItems().stream()
+              .filter(i -> i.getText() != null && i.getText().startsWith("partitions of"))
+              .findFirst()
+              .orElseThrow(() -> new AssertionError("no link to partitions: " + texts))
+              .fire();
+          menu.hide();
+        });
+    settle(scene);
+    Assertions.assertTrue(title(scene).endsWith("partitions"), title(scene));
+    Assertions.assertEquals("topic=demo-created", onFx(() -> filter(scene).getText()));
+    Assertions.assertEquals(4, rows(scene));
+
+    // ---------------------------------[filter]---------------------------------//
+    // the wrong filter is reported instead of being ignored
+    runFx(() -> filter(scene).setText("partition>"));
+    settle(scene);
+    Assertions.assertTrue(shown(scene, ".query-error"));
+    snapshot(scene, dir, "72-filter-error");
+    // Esc cleans the filter
+    runFx(() -> filter(scene).requestFocus());
+    press(scene, KeyCode.ESCAPE, false, false, false);
+    Assertions.assertEquals("", onFx(() -> filter(scene).getText()));
+    Assertions.assertFalse(shown(scene, ".query-error"));
+    runFx(() -> filter(scene).setText("topic!=demo-created && partition==0"));
+    settle(scene);
+    Assertions.assertTrue(rows(scene) >= 5, "rows: " + rows(scene));
+
+    // ---------------------------------[delete the topic]---------------------------------//
+    Ui.navigator().open("topic", "topics", "topic=demo-created");
+    settle(scene);
+    // the dangerous action needs the selection
+    Assertions.assertTrue(
+        onFx(
+            () ->
+                find(scene, ".button", ButtonBase.class, b -> "DELETE".equals(b.getText())).stream()
+                    .allMatch(Node::isDisabled)));
+    runFx(() -> table(scene).getSelectionModel().select(0));
+    settle(scene);
+    fireLater(scene, ".button", b -> "DELETE 1 selected".equals(b.getText()));
+    var confirmation = dialog(scene);
+    snapshot(confirmation, dir, "73-delete-confirmation");
+    // the action is locked until users type the word
+    Assertions.assertTrue(onFx(() -> dialogButton(confirmation, ButtonType.OK).isDisabled()));
+    runFx(
+        () ->
+            confirmation.getRoot().lookupAll(".text-field").stream()
+                .filter(n -> n instanceof TextField)
+                .map(n -> (TextField) n)
+                .findFirst()
+                .orElseThrow()
+                .setText("delete"));
+    Assertions.assertFalse(onFx(() -> dialogButton(confirmation, ButtonType.OK).isDisabled()));
+    closeDialog(scene, confirmation, ButtonType.OK);
+    sleep(2500);
+    settle(scene);
+    try (var admin = Admin.of(bootstrapServers)) {
+      var names = Set.<String>of("demo-created");
+      for (var count = 0; count < 50 && names.contains("demo-created"); count++) {
+        names = admin.topicNames(false).toCompletableFuture().join();
+        sleep(200);
+      }
+      Assertions.assertFalse(names.contains("demo-created"), names.toString());
+    }
+    // the table is reloaded after the action
+    fire(scene, ".button", b -> "REFRESH".equals(b.getText()));
+    settle(scene);
+    Assertions.assertEquals(0, rows(scene));
+    snapshot(scene, dir, "74-topic-deleted");
+    runFx(() -> filter(scene).setText(""));
+
+    // ---------------------------------[move replicas]---------------------------------//
+    Ui.navigator().open("topic", "replicas", "topic=audit-log");
+    settle(scene);
+    fireLater(scene, ".button", b -> b.getText() != null && b.getText().startsWith("MOVE"));
+    var chooser = dialog(scene);
+    snapshot(chooser, dir, "75-move-replicas");
+    closeDialog(scene, chooser, ButtonType.CANCEL);
+    runFx(() -> filter(scene).setText(""));
+
+    // ---------------------------------[auto refresh]---------------------------------//
+    Ui.navigator().open("broker", "brokers", null);
+    settle(scene);
+    Supplier<String> summary =
+        () ->
+            find(scene, ".table-footer .total-label", Label.class, l -> true).stream()
+                .findFirst()
+                .map(Label::getText)
+                .orElse("");
+    var before = onFx(summary);
+    runFx(
+        () -> {
+          var auto =
+              find(scene, ".menu-button", MenuButton.class, b -> "auto: off".equals(b.getText()))
+                  .get(0);
+          auto.getItems().get(1).fire();
+          Assertions.assertEquals("auto: 5s", auto.getText());
+        });
+    sleep(6500);
+    settle(scene);
+    Assertions.assertNotEquals(before, onFx(summary));
+    runFx(
+        () ->
+            find(scene, ".menu-button", MenuButton.class, b -> "auto: 5s".equals(b.getText()))
+                .get(0)
+                .getItems()
+                .get(0)
+                .fire());
+
+    // ---------------------------------[help]---------------------------------//
+    Platform.runLater(
+        () ->
+            Event.fireEvent(
+                scene.getRoot(),
+                new KeyEvent(
+                    KeyEvent.KEY_PRESSED, "", "", KeyCode.F1, false, false, false, false)));
+    var help = dialog(scene);
+    snapshot(help, dir, "76-shortcuts");
+    var closeType = onFx(() -> ((DialogPane) help.getRoot()).getButtonTypes().get(0));
+    closeDialog(scene, help, closeType);
+  }
+
+  /** disconnect, and connect again by the recent connection and the Enter key. */
+  private static void reconnect(Scene scene, Path dir, String bootstrapServers) throws Exception {
+    Ui.open("connection");
+    settle(scene);
+    fire(scene, ".button", b -> "DISCONNECT".equals(b.getText()));
+    settle(scene);
+    Assertions.assertTrue(
+        onFx(
+            () ->
+                find(scene, ".connection-chip", ButtonBase.class, b -> true).stream()
+                    .allMatch(b -> b.getText().equals("Not connected"))));
+    snapshot(scene, dir, "94-light-disconnected");
+    runFx(() -> field(scene, "host:port of brokers").setText(""));
+    // the recent connection fills the form
+    fire(scene, ".chip", b -> bootstrapServers.equals(b.getText()));
+    settle(scene);
+    Assertions.assertEquals(
+        bootstrapServers, onFx(() -> field(scene, "host:port of brokers").getText()));
+    // Enter submits the form
+    runFx(() -> field(scene, "host:port of brokers").requestFocus());
+    press(scene, KeyCode.ENTER, false, false, false);
+    sleep(3000);
+    settle(scene);
+    Assertions.assertTrue(title(scene).startsWith("Overview"), title(scene));
+    Assertions.assertEquals(List.of(), errors(scene));
+  }
+
   private static String fileName(String text) {
     return text.toLowerCase(Locale.ROOT).replaceAll("[^a-z0-9]+", "-");
   }
@@ -409,6 +681,7 @@ public class ScreenshotTest {
       }
 
       shortcuts(scene);
+      interactions(scene, dir, service.bootstrapServers());
 
       // the filter typed by users
       Ui.navigator().open("topic", "partitions", "topic=orders && partition<3");
@@ -451,6 +724,29 @@ public class ScreenshotTest {
       settle(scene);
       snapshot(scene, dir, "83-read-records");
       for (var error : errors(scene)) failures.add("read records: " + error);
+      // the JSON value is formatted by the details
+      runFx(() -> filter(scene).setText("topic=payments"));
+      settle(scene);
+      runFx(
+          () -> {
+            var table = table(scene);
+            table.requestFocus();
+            table.getSelectionModel().select(0);
+            Event.fireEvent(
+                table,
+                new KeyEvent(
+                    KeyEvent.KEY_PRESSED, "", "", KeyCode.ENTER, false, false, false, false));
+          });
+      settle(scene);
+      Assertions.assertTrue(
+          onFx(
+              () ->
+                  find(scene, ".drawer-value", Label.class, l -> l.getText().contains("\n"))
+                      .stream()
+                      .anyMatch(l -> l.getText().contains("\"customer\""))),
+          "the JSON is not formatted");
+      snapshot(scene, dir, "83-record-details");
+      runFx(() -> filter(scene).setText(""));
 
       // the command palette
       fire(scene, ".palette-trigger", b -> true);
@@ -491,6 +787,8 @@ public class ScreenshotTest {
       Ui.open("connection");
       settle(scene);
       snapshot(scene, dir, "93-light-connection");
+
+      reconnect(scene, dir, service.bootstrapServers());
 
       runFx(() -> stageRef.get().close());
     }
