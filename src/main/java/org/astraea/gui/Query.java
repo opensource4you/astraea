@@ -67,6 +67,23 @@ public interface Query {
             .map(String::trim)
             .flatMap(
                 string -> {
+                  var notEqual = string.indexOf("!=");
+                  if (notEqual > 0) {
+                    // "key!=value" matches the rows which are not matched by "key=value"
+                    var positive =
+                        string.substring(0, notEqual).trim()
+                            + "="
+                            + string.substring(notEqual + 2).trim();
+                    return Stream.of(
+                        not(
+                            Stream.of(forEmpty(positive), forString(positive))
+                                .flatMap(Optional::stream)
+                                .findFirst()
+                                .orElseThrow(
+                                    () ->
+                                        new IllegalArgumentException(
+                                            "incomplete query: " + string))));
+                  }
                   // the value is not typed yet
                   if (Stream.of(">", "<", ">=", "<=", "==").anyMatch(string::endsWith))
                     throw new IllegalArgumentException("incomplete query: " + string);
@@ -103,6 +120,21 @@ public interface Query {
           }
         }
         return match == null || match;
+      }
+    };
+  }
+
+  /** match the items which are not matched by the query. */
+  static Query not(Query query) {
+    return new Query() {
+      @Override
+      public boolean required(String key) {
+        return query.required(key);
+      }
+
+      @Override
+      public boolean required(Map<String, Object> item) {
+        return !query.required(item);
       }
     };
   }

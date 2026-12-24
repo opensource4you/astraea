@@ -44,6 +44,7 @@ import org.astraea.common.admin.TopicPartitionPath;
 import org.astraea.common.metrics.broker.HasRate;
 import org.astraea.common.metrics.broker.ServerMetrics;
 import org.astraea.gui.Context;
+import org.astraea.gui.Ui;
 import org.astraea.gui.button.SelectBox;
 import org.astraea.gui.pane.FirstPart;
 import org.astraea.gui.pane.PaneBuilder;
@@ -68,6 +69,10 @@ public class TopicNode {
         FirstPart.builder()
             .selectBox(selectBox)
             .clickName("REFRESH")
+            .empty(
+                "No metrics",
+                "Set the broker JMX port on the connection page. The metrics are read from the JMX"
+                    + " of brokers.")
             .tableRefresher(
                 (argument, logger) ->
                     CompletableFuture.supplyAsync(
@@ -127,6 +132,8 @@ public class TopicNode {
         FirstPart.builder()
             .selectBox(selectBox)
             .clickName("REFRESH")
+            .quickFilters(MapUtils.of("hide internal", INTERNAL_KEY + "=false"))
+            .empty("No topics", "This cluster has no topic yet. Use the create tab to add one.")
             .tableRefresher(
                 (argument, logger) ->
                     FutureUtils.combine(
@@ -220,6 +227,8 @@ public class TopicNode {
     var firstPart =
         FirstPart.builder()
             .clickName("REFRESH")
+            .quickFilters(MapUtils.of("hide internal", INTERNAL_KEY + "=false"))
+            .empty("No topics", "This cluster has no topic yet. Use the create tab to add one.")
             .tableRefresher(
                 (argument, logger) ->
                     context
@@ -281,63 +290,109 @@ public class TopicNode {
 
     var multiInput =
         List.of(
-            TextInput.required(TOPIC_NAME_KEY, EditableText.singleLine().disallowEmpty().build()),
-            TextInput.of(numberOfPartitionsKey, EditableText.singleLine().onlyNumber().build()),
-            TextInput.of(numberOfReplicasKey, EditableText.singleLine().onlyNumber().build()),
+            TextInput.required(
+                TOPIC_NAME_KEY,
+                EditableText.singleLine()
+                    .hint("letters, digits, dot, underscore and hyphen")
+                    .validator(TopicNode::checkName)
+                    .disallowEmpty()
+                    .build()),
+            TextInput.of(
+                numberOfPartitionsKey,
+                EditableText.singleLine().onlyNumber().hint("1 if empty").build()),
+            TextInput.of(
+                numberOfReplicasKey,
+                EditableText.singleLine()
+                    .onlyNumber()
+                    .hint("1 if empty. It can't exceed the number of brokers")
+                    .build()),
             TextInput.of(
                 TopicConfigs.CLEANUP_POLICY_CONFIG,
                 TopicConfigs.ALL_CONFIGS,
-                EditableText.singleLine().build()),
+                EditableText.singleLine().hint("optional config. like delete or compact").build()),
             TextInput.of(
                 TopicConfigs.COMPRESSION_TYPE_CONFIG,
                 TopicConfigs.ALL_CONFIGS,
-                EditableText.singleLine().build()),
+                EditableText.singleLine().hint("optional config. like producer or zstd").build()),
             TextInput.of(
                 TopicConfigs.MESSAGE_TIMESTAMP_TYPE_CONFIG,
                 TopicConfigs.ALL_CONFIGS,
-                EditableText.singleLine().build()));
+                EditableText.singleLine()
+                    .hint("optional config. like CreateTime or LogAppendTime")
+                    .build()));
 
     var firstPart =
         FirstPart.builder()
+            .description(
+                "Create a topic. The first three rows are the name and the size of topic, and the"
+                    + " other rows are optional configs. Choose the name of config from the list,"
+                    + " and type its value.")
             .textInputs(multiInput)
             .clickName("CREATE")
             .tableRefresher(
                 (argument, logger) -> {
                   var allConfigs = new HashMap<>(argument.nonEmptyTexts());
                   var name = allConfigs.remove(TOPIC_NAME_KEY);
-                  return context
-                      .admin()
-                      .topicNames(true)
-                      .thenCompose(
-                          names -> {
+                  var partitions =
+                      Optional.ofNullable(allConfigs.remove(numberOfPartitionsKey))
+                          .map(Integer::parseInt)
+                          .orElse(1);
+                  var replicas =
+                      Optional.ofNullable(allConfigs.remove(numberOfReplicasKey))
+                          .map(Short::parseShort)
+                          .orElse((short) 1);
+                  if (partitions < 1 || replicas < 1)
+                    throw new IllegalArgumentException(
+                        "the number of partitions and replicas must be bigger than zero");
+                  return FutureUtils.combine(
+                          context.admin().topicNames(true),
+                          context.admin().brokers(),
+                          (names, brokers) -> {
                             if (names.contains(name))
-                              return CompletableFuture.failedFuture(
-                                  new IllegalArgumentException(name + " is already existent"));
-
-                            return context
-                                .admin()
-                                .creator()
-                                .topic(name)
-                                .numberOfPartitions(
-                                    Optional.ofNullable(allConfigs.remove(numberOfPartitionsKey))
-                                        .map(Integer::parseInt)
-                                        .orElse(1))
-                                .numberOfReplicas(
-                                    Optional.ofNullable(allConfigs.remove(numberOfReplicasKey))
-                                        .map(Short::parseShort)
-                                        .orElse((short) 1))
-                                .configs(allConfigs)
-                                .run()
-                                .thenApply(
-                                    i -> {
-                                      logger.log("succeed to create topic:" + name);
-                                      return List.of();
-                                    });
-                          });
+                              throw new IllegalArgumentException(
+                                  "the topic \"" + name + "\" already exists");
+                            // the cluster rejects it anyway, but the reason is hard to read
+                            if (replicas > brokers.size())
+                              throw new IllegalArgumentException(
+                                  "the number of replicas ("
+                                      + replicas
+                                      + ") exceeds the number of brokers ("
+                                      + brokers.size()
+                                      + ")");
+                            return name;
+                          })
+                      .thenCompose(
+                          ignored ->
+                              context
+                                  .admin()
+                                  .creator()
+                                  .topic(name)
+                                  .numberOfPartitions(partitions)
+                                  .numberOfReplicas(replicas)
+                                  .configs(allConfigs)
+                                  .run()
+                                  .thenApply(
+                                      i -> {
+                                        logger.log("succeed to create the topic \"" + name + "\"");
+                                        // show the new topic
+                                        Ui.navigator().open("topic", "topics", "topic=" + name);
+                                        return List.<Map<String, Object>>of();
+                                      }));
                 })
             .build();
 
     return PaneBuilder.of().firstPart(firstPart).build();
+  }
+
+  /**
+   * @return the reason why the name is illegal, or null if it is legal
+   */
+  static String checkName(String name) {
+    if (name.equals(".") || name.equals("..")) return "the name can't be \".\" or \"..\"";
+    if (name.length() > 249) return "the name can't be longer than 249 characters";
+    if (!name.matches("[a-zA-Z0-9._-]+"))
+      return "only letters, digits, dot, underscore and hyphen are allowed";
+    return null;
   }
 
   private static List<Map<String, Object>> basicResult(
@@ -396,10 +451,10 @@ public class TopicNode {
     return Slide.of(
             Side.TOP,
             MapUtils.of(
-                "basic", basicNode(context),
-                "partition", PartitionNode.of(context),
-                "replica", ReplicaNode.of(context),
-                "config", configNode(context),
+                "topics", basicNode(context),
+                "partitions", PartitionNode.of(context),
+                "replicas", ReplicaNode.of(context),
+                "configs", configNode(context),
                 "metrics", metricsNode(context),
                 "create", createNode(context)))
         .node();

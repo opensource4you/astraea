@@ -59,11 +59,21 @@ public class QuorumNode {
 
     var idKey = "node id";
     var multiInput =
-        List.of(TextInput.required(idKey, EditableText.singleLine().disallowEmpty().build()));
+        List.of(
+            TextInput.required(
+                idKey,
+                EditableText.singleLine()
+                    .onlyNumber()
+                    .hint("the id of an observer controller listed by the nodes tab")
+                    .disallowEmpty()
+                    .build()));
     var firstPart =
         FirstPart.builder()
+            .description(
+                "Promote an observer controller to a voter of the metadata quorum. The controller"
+                    + " must be running and caught up.")
             .textInputs(multiInput)
-            .clickName("add voter")
+            .clickName("ADD VOTER")
             .tableRefresher(
                 (argument, logger) ->
                     context
@@ -109,12 +119,26 @@ public class QuorumNode {
   private static Node removeVoterNode(Context context) {
     var idKey = "node id";
     var multiInput =
-        List.of(TextInput.required(idKey, EditableText.singleLine().disallowEmpty().build()));
+        List.of(
+            TextInput.required(
+                idKey,
+                EditableText.singleLine()
+                    .onlyNumber()
+                    .hint("the id of a voter listed by the nodes tab")
+                    .disallowEmpty()
+                    .build()));
 
     var firstPart =
         FirstPart.builder()
+            .description(
+                "Remove a controller from the voters of the metadata quorum. Removing too many"
+                    + " voters makes the quorum unavailable.")
+            .danger()
+            .confirmation(
+                argument ->
+                    "remove node " + argument.nonEmptyTexts().get(idKey) + " from the voters?")
             .textInputs(multiInput)
-            .clickName("remove voter")
+            .clickName("REMOVE VOTER")
             .tableRefresher(
                 (argument, logger) ->
                     context
@@ -317,13 +341,13 @@ public class QuorumNode {
     return Slide.of(
             Side.TOP,
             MapUtils.of(
-                "basic",
+                "nodes",
                 basicNode(context),
-                "config",
+                "configs",
                 configNode(context),
-                "add",
+                "add voter",
                 addVoterNode(context),
-                "remove",
+                "remove voter",
                 removeVoterNode(context)))
         .node();
   }

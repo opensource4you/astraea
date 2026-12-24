@@ -84,11 +84,24 @@ public class QuotaNode {
     var limitKey = "connections/second or MB/second";
     var firstPart =
         FirstPart.builder()
+            .description(
+                "Limit the rate of new connections by ip address, or the bytes produced (consumed)"
+                    + " by client id. The connection quota is counted by connections per second,"
+                    + " and the others are counted by MB per second.")
             .selectBox(SelectBox.single(List.of(CONNECTION, PRODUCER, CONSUMER), 3))
             .textInputs(
                 List.of(
-                    TextInput.of(targetKey, EditableText.singleLine().build()),
-                    TextInput.of(limitKey, EditableText.singleLine().onlyNumber().build())))
+                    TextInput.of(
+                        targetKey,
+                        EditableText.singleLine()
+                            .hint("empty means the default quota of all ips (or all clients)")
+                            .build()),
+                    TextInput.of(
+                        limitKey,
+                        EditableText.singleLine()
+                            .onlyNumber()
+                            .hint("empty removes the quota")
+                            .build())))
             .clickName("ALTER")
             .tableRefresher(
                 (argument, logger) -> {
@@ -132,6 +145,7 @@ public class QuotaNode {
     var firstPart =
         FirstPart.builder()
             .clickName("REFRESH")
+            .empty("No quotas", "The cluster has no quota. Use the alter tab to add one.")
             .tableRefresher(
                 (argument, logger) ->
                     FutureUtils.combine(
@@ -146,7 +160,8 @@ public class QuotaNode {
   }
 
   public static Node of(Context context) {
-    return Slide.of(Side.TOP, MapUtils.of("basic", basicNode(context), "alter", alterNode(context)))
+    return Slide.of(
+            Side.TOP, MapUtils.of("quotas", basicNode(context), "alter", alterNode(context)))
         .node();
   }
 }

@@ -22,81 +22,71 @@ import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Supplier;
 import javafx.application.Platform;
 import javafx.collections.FXCollections;
-import javafx.geometry.Insets;
-import javafx.geometry.Pos;
 import javafx.scene.Node;
 import javafx.scene.control.ComboBox;
 import javafx.scene.control.Label;
-import javafx.scene.control.ListCell;
+import javafx.scene.layout.VBox;
 
+/** A field of form. It has a name, a value typed by users, and the message of invalid value. */
 public interface TextInput {
 
   static TextInput required(String key, EditableText text) {
-    var label = new Label(key + "*");
+    var label = new Label(key + " *");
     label.getStyleClass().add("required-label");
-    return of(label, () -> key, text.node(), text::text, true);
+    return of(label, () -> key, text, true);
   }
 
+  /**
+   * @param selected the default name of field
+   * @param keys the names which can be chosen by users
+   */
   static TextInput of(String selected, Set<String> keys, EditableText text) {
-    var box = new ComboBox<>(FXCollections.observableArrayList(keys.toArray(String[]::new)));
+    var box = new ComboBox<>(FXCollections.observableArrayList(keys.stream().sorted().toList()));
     box.getSelectionModel().selectFirst();
     box.setValue(selected);
-    // TODO: fix this hardcode
-    box.setButtonCell(
-        new ListCell<>() {
-          @Override
-          public void updateItem(String item, boolean empty) {
-            super.updateItem(item, empty);
-            if (item != null) {
-              setText(item);
-              setAlignment(Pos.BASELINE_RIGHT);
-              setPadding(new Insets(5, 0, 5, 0));
-            }
-          }
-        });
+    box.setMaxWidth(260);
     var current = new AtomicReference<>(box.getValue());
     box.valueProperty().addListener((o, previous, now) -> current.set(now));
-    return of(box, current::get, text.node(), text::text, false);
+    return of(box, current::get, text, false);
   }
 
   static TextInput of(String key, EditableText text) {
-    var label = new Label(key);
-    return of(label, () -> key, text.node(), text::text, false);
+    return of(new Label(key), () -> key, text, false);
   }
 
   private static TextInput of(
-      Node keyNode,
-      Supplier<String> key,
-      Node valueNode,
-      Supplier<Optional<String>> value,
-      boolean required) {
+      Node keyNode, Supplier<String> key, EditableText text, boolean required) {
+    var error = new Label();
+    error.getStyleClass().add("field-message");
+    error.setWrapText(true);
+    error.setVisible(false);
+    error.setManaged(false);
+    var valueNode = new VBox(2, text.node(), error);
+    Runnable clear =
+        () -> {
+          text.invalid(false);
+          error.setVisible(false);
+          error.setManaged(false);
+        };
+    // the message is removed when users fix the value
+    text.onChange(clear);
     return new TextInput() {
       @Override
       public void disable() {
-        if (Platform.isFxApplicationThread()) {
-          keyNode.setDisable(true);
-          valueNode.setDisable(true);
-        } else {
-          Platform.runLater(
-              () -> {
-                keyNode.setDisable(true);
-                valueNode.setDisable(true);
-              });
-        }
+        run(
+            () -> {
+              keyNode.setDisable(true);
+              valueNode.setDisable(true);
+            });
       }
 
       @Override
       public void enable() {
-        if (Platform.isFxApplicationThread()) {
-          keyNode.setDisable(false);
-          valueNode.setDisable(false);
-        } else {
-          Platform.runLater(
-              () -> {
-                keyNode.setDisable(false);
-                valueNode.setDisable(false);
-              });
-        }
+        run(
+            () -> {
+              keyNode.setDisable(false);
+              valueNode.setDisable(false);
+            });
       }
 
       @Override
@@ -111,7 +101,39 @@ public interface TextInput {
 
       @Override
       public Optional<String> value() {
-        return value.get();
+        return text.text();
+      }
+
+      @Override
+      public void value(String value) {
+        text.text(value == null ? "" : value);
+      }
+
+      @Override
+      public Optional<String> error() {
+        if (valueNode.isDisabled()) return Optional.empty();
+        if (required && text.text().isEmpty()) return Optional.of("required");
+        return text.error();
+      }
+
+      @Override
+      public void error(String message) {
+        run(
+            () -> {
+              if (message == null) {
+                clear.run();
+                return;
+              }
+              text.invalid(true);
+              error.setText(message);
+              error.setVisible(true);
+              error.setManaged(true);
+            });
+      }
+
+      @Override
+      public void onSubmit(Runnable action) {
+        text.onSubmit(action);
       }
 
       @Override
@@ -126,6 +148,11 @@ public interface TextInput {
     };
   }
 
+  private static void run(Runnable runnable) {
+    if (Platform.isFxApplicationThread()) runnable.run();
+    else Platform.runLater(runnable);
+  }
+
   void disable();
 
   void enable();
@@ -135,6 +162,24 @@ public interface TextInput {
   String key();
 
   Optional<String> value();
+
+  /** replace the value typed by users */
+  void value(String value);
+
+  /**
+   * @return the reason why the current value is invalid, or empty if it is valid
+   */
+  Optional<String> error();
+
+  /**
+   * @param message shown under the field. null removes the message
+   */
+  void error(String message);
+
+  /**
+   * @param action called when users press ENTER on the field
+   */
+  void onSubmit(Runnable action);
 
   Node keyNode();
 

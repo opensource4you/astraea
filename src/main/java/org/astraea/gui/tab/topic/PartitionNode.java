@@ -29,6 +29,7 @@ import java.util.stream.Collectors;
 import java.util.stream.Stream;
 import javafx.scene.Node;
 import org.astraea.common.FutureUtils;
+import org.astraea.common.MapUtils;
 import org.astraea.common.admin.Partition;
 import org.astraea.common.admin.TopicPartition;
 import org.astraea.common.function.Bi3Function;
@@ -101,7 +102,7 @@ class PartitionNode {
                   })
               .collect(Collectors.toSet());
       if (partitions.isEmpty()) {
-        logger.log("nothing to alert");
+        logger.log("nothing to alter");
         return CompletableFuture.completedStage(null);
       }
       var increasePartitions = inputs.get(INCREASE_PARTITION_KEY).map(Integer::parseInt);
@@ -152,6 +153,8 @@ class PartitionNode {
     var firstPart =
         FirstPart.builder()
             .clickName("REFRESH")
+            .quickFilters(MapUtils.of("hide internal", "internal=false", "no leader", "leader="))
+            .empty("No partitions", "This cluster has no topic yet.")
             .tableRefresher(
                 (argument, logger) ->
                     context
@@ -165,8 +168,20 @@ class PartitionNode {
             .textInputs(
                 List.of(
                     TextInput.of(
-                        INCREASE_PARTITION_KEY, EditableText.singleLine().disable().build()),
-                    TextInput.of(TRUNCATE_OFFSET_KEY, EditableText.singleLine().disable().build())))
+                        INCREASE_PARTITION_KEY,
+                        EditableText.singleLine()
+                            .onlyNumber()
+                            .hint("the new total of partitions. It can't be decreased")
+                            .disable()
+                            .build()),
+                    TextInput.of(
+                        TRUNCATE_OFFSET_KEY,
+                        EditableText.singleLine()
+                            .onlyNumber()
+                            .hint("the records before this offset get deleted")
+                            .disable()
+                            .build())))
+            .danger()
             .buttonName("ALTER")
             .action(tableViewAction(context))
             .build();

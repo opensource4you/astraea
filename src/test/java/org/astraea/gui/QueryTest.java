@@ -104,6 +104,23 @@ public class QueryTest {
   }
 
   @Test
+  void testNotEqual() {
+    Assertions.assertTrue(Query.of("port!=112").required(TABLE));
+    Assertions.assertFalse(Query.of("port!=111").required(TABLE));
+    Assertions.assertTrue(Query.of("controller!=true").required(TABLE));
+    Assertions.assertFalse(Query.of("controller!=false").required(TABLE));
+    // the wildcard is supported
+    Assertions.assertFalse(Query.of("controller!=fal*").required(TABLE));
+    // "key!=" matches the non-empty value
+    Assertions.assertTrue(Query.of("port!=").required(TABLE));
+    Assertions.assertFalse(Query.of("nonexistent!=").required(TABLE));
+    // the key is required to show the column
+    Assertions.assertTrue(Query.of("port!=112").required("port"));
+    Assertions.assertTrue(Query.of("port!=112 && controller=false").required(TABLE));
+    Assertions.assertThrows(IllegalArgumentException.class, () -> Query.of("!=111"));
+  }
+
+  @Test
   void testEmpty() {
     assertTrue("");
     assertTrue(" ");

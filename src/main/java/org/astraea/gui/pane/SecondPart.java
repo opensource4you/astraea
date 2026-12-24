@@ -39,13 +39,19 @@ public class SecondPart {
 
   private final boolean confirmation;
   private final Set<String> editableKeys;
+  private final boolean danger;
+  private final boolean global;
 
   private SecondPart(
       List<TextInput> textInputs,
       String buttonName,
       Bi3Function<List<Map<String, Object>>, Argument, Logger, CompletionStage<Void>> action,
       boolean confirmation,
-      Set<String> editableKeys) {
+      Set<String> editableKeys,
+      boolean danger,
+      boolean global) {
+    this.danger = danger;
+    this.global = global;
     this.confirmation = confirmation;
     this.editableKeys = editableKeys;
     this.textInputs = textInputs;
@@ -77,6 +83,22 @@ public class SecondPart {
     return buttonName;
   }
 
+  /**
+   * @return true if the action destroys the rows. The button gets the color of danger, and users
+   *     have to type a word to confirm the action.
+   */
+  public boolean danger() {
+    return danger;
+  }
+
+  /**
+   * @return true if the action is not related to the rows, so the button does not show the number
+   *     of rows
+   */
+  public boolean global() {
+    return global;
+  }
+
   public Bi3Function<List<Map<String, Object>>, Argument, Logger, CompletionStage<Void>> action() {
     return action;
   }
@@ -90,6 +112,20 @@ public class SecondPart {
 
     private boolean confirmation = true;
     private Set<String> editableKeys = Set.of();
+    private boolean danger = false;
+    private boolean global = false;
+
+    /** the action destroys the rows, so users have to type a word to confirm it. */
+    public Builder danger() {
+      this.danger = true;
+      return this;
+    }
+
+    /** the action is not related to the rows. */
+    public Builder global() {
+      this.global = true;
+      return this;
+    }
 
     /**
      * users alter the value by choosing the cell of table. The action gets the chosen column and
@@ -125,7 +161,8 @@ public class SecondPart {
     }
 
     public SecondPart build() {
-      return new SecondPart(textInputs, buttonName, action, confirmation, editableKeys);
+      return new SecondPart(
+          textInputs, buttonName, action, confirmation, editableKeys, danger, global);
     }
   }
 }

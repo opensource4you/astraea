@@ -39,18 +39,20 @@ import javafx.scene.control.Dialog;
 import javafx.scene.control.Label;
 import javafx.scene.layout.GridPane;
 import javafx.scene.layout.VBox;
-import javafx.stage.Window;
 import org.astraea.common.DataSize;
 import org.astraea.common.MapUtils;
 import org.astraea.common.admin.Broker;
 import org.astraea.common.admin.ClusterInfo;
 import org.astraea.common.admin.Replica;
 import org.astraea.common.admin.TopicPartition;
+import org.astraea.common.admin.TopicPartitionPath;
 import org.astraea.common.admin.TopicPartitionReplica;
 import org.astraea.common.function.Bi3Function;
 import org.astraea.gui.Context;
+import org.astraea.gui.Format;
 import org.astraea.gui.Logger;
 import org.astraea.gui.pane.Argument;
+import org.astraea.gui.pane.Dialogs;
 import org.astraea.gui.pane.FirstPart;
 import org.astraea.gui.pane.PaneBuilder;
 import org.astraea.gui.pane.SecondPart;
@@ -132,7 +134,7 @@ class ReplicaNode {
                   })
               .collect(Collectors.toSet());
       if (partitions.isEmpty()) {
-        logger.log("nothing to alert");
+        logger.log("nothing to alter");
         return CompletableFuture.completedStage(null);
       }
       var moveTo =
@@ -289,6 +291,15 @@ class ReplicaNode {
             for (var row = 0; row < alive.size(); row++) {
               var broker = alive.get(row);
               var check = new CheckBox("broker " + broker.id());
+              var hosted =
+                  new Label(
+                      Format.plural(broker.topicPartitionPaths().size(), "replica")
+                          + ", "
+                          + DataSize.Byte.of(
+                              broker.topicPartitionPaths().stream()
+                                  .mapToLong(TopicPartitionPath::size)
+                                  .sum()));
+              hosted.getStyleClass().add("text-muted");
               var folder = new ComboBox<String>();
               folder.getItems().add(anyFolder);
               folder.getItems().addAll(broker.dataFolders().stream().sorted().toList());
@@ -305,7 +316,8 @@ class ReplicaNode {
                         update.run();
                       });
               grid.add(check, 0, row);
-              grid.add(folder, 1, row);
+              grid.add(hosted, 1, row);
+              grid.add(folder, 2, row);
             }
             update.run();
             var content = new VBox(15, grid, preview);
@@ -316,10 +328,7 @@ class ReplicaNode {
                     + partitions
                     + (partitions == 1 ? " partition" : " partitions")
                     + " to the checked brokers. The replicas on other brokers are removed.");
-            Window.getWindows().stream()
-                .filter(Window::isFocused)
-                .findFirst()
-                .ifPresent(dialog::initOwner);
+            Dialogs.style(dialog, null);
             dialog.setResultConverter(
                 button ->
                     button == ButtonType.OK
@@ -343,6 +352,17 @@ class ReplicaNode {
     var firstPart =
         FirstPart.builder()
             .clickName("REFRESH")
+            .quickFilters(
+                MapUtils.of(
+                    "leaders",
+                    STATE_KEY + "=*leader*",
+                    "not in-sync",
+                    STATE_KEY + "!=*in-sync*",
+                    "offline",
+                    STATE_KEY + "=*offline*",
+                    "hide internal",
+                    STATE_KEY + "!=*internal*"))
+            .empty("No replicas", "This cluster has no topic yet.")
             .tableRefresher(
                 (argument, logger) ->
                     context

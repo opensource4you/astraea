@@ -217,6 +217,10 @@ public class BrokerNode {
         FirstPart.builder()
             .selectBox(selectBox)
             .clickName("REFRESH")
+            .empty(
+                "No metrics",
+                "Check the kinds of metrics above, and set the broker JMX port on the connection"
+                    + " page. The metrics are read from the JMX of brokers.")
             .tableRefresher(
                 (argument, logger) ->
                     context
@@ -470,13 +474,15 @@ public class BrokerNode {
     return Slide.of(
             Side.TOP,
             MapUtils.of(
-                "basic",
+                "brokers",
                 basicNode(context),
-                "config",
+                "configs",
                 configNode(context),
+                "cluster configs",
+                ClusterNode.configNode(context),
                 "metrics",
                 metricsNode(context),
-                "folder",
+                "folders",
                 folderNode(context)))
         .node();
   }

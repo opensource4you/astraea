@@ -396,15 +396,15 @@ public class ConnectorNode {
     return Slide.of(
             Side.TOP,
             MapUtils.of(
-                "basic",
+                "connectors",
                 basicNode(context),
-                "task",
+                "tasks",
                 taskNode(context),
                 "create",
                 createNode(context),
-                "active workers",
+                "workers",
                 activeWorkerNode(context),
-                "plugin",
+                "plugins",
                 pluginNode(context)))
         .node();
   }

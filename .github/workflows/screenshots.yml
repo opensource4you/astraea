@@ -1,0 +1,50 @@
+# Walk through all pages of GUI and upload the screenshots, so the reviewers can see the GUI
+# without building it.
+
+name: Screenshots
+
+on:
+  push:
+  workflow_dispatch:
+
+concurrency:
+  group: screenshots-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: write
+
+jobs:
+  screenshots:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: 25
+      - name: take screenshots
+        run: |
+          xvfb-run -a -s "-screen 0 1600x1000x24" ./gradlew test --tests ScreenshotTest \
+            -Pscreenshots="$PWD/build/screenshots" --no-daemon --console plain
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: screenshots
+          path: build/screenshots
+          if-no-files-found: warn
+      # the artifacts can't be downloaded from everywhere, so the screenshots are also pushed to
+      # a branch. It is used during the development of redesign only.
+      - name: push screenshots to a branch
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cd build/screenshots || exit 0
+          git init -q -b shots
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git commit -q -m "screenshots of $GITHUB_SHA"
+          git push -f "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" \
+            "shots:refs/heads/screenshots/${GITHUB_REF_NAME}"

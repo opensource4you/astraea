@@ -56,7 +56,7 @@ public class FeatureNode {
                   })
               .collect(Collectors.toSet());
       if (features.isEmpty()) {
-        logger.log("nothing to alert");
+        logger.log("nothing to alter");
         return CompletableFuture.completedStage(null);
       }
       var finalizedVersion = inputs.get(FINALIZED_VERSION_KEY).map(Short::parseShort);
@@ -127,7 +127,12 @@ public class FeatureNode {
             .textInputs(
                 List.of(
                     TextInput.of(
-                        FINALIZED_VERSION_KEY, EditableText.singleLine().disable().build())))
+                        FINALIZED_VERSION_KEY,
+                        EditableText.singleLine()
+                            .onlyNumber()
+                            .hint("the new version, between min and max")
+                            .disable()
+                            .build())))
             .buttonName("ALTER")
             .action(tableViewAction(context))
             .build();
@@ -135,6 +140,6 @@ public class FeatureNode {
   }
 
   public static Node of(Context context) {
-    return Slide.of(Side.TOP, MapUtils.of("basic", basicNode(context))).node();
+    return Slide.of(Side.TOP, MapUtils.of("features", basicNode(context))).node();
   }
 }

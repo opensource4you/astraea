@@ -14,25 +14,28 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-package org.astraea.gui.pane;
-
-import javafx.scene.Node;
+package org.astraea.gui;
 
 /**
- * The pages are created at startup, so they need a way to know when they get displayed. A page
- * registers the action, and the navigation (see {@link Sidebar} and {@link Slide}) fires it.
+ * The cluster (or the service needed by the page) is not chosen yet. The pages show the way to
+ * connect instead of the error.
  */
-final class Shown {
+public class NotConnectedException extends IllegalArgumentException {
+  private final String title;
 
-  private static final String KEY = "astraea.shown";
-
-  static void register(Node node, Runnable action) {
-    node.getProperties().put(KEY, action);
+  public NotConnectedException(String message) {
+    this("Not connected", message);
   }
 
-  static void fire(Node node) {
-    if (node.getProperties().get(KEY) instanceof Runnable action) action.run();
+  public NotConnectedException(String title, String message) {
+    super(message);
+    this.title = title;
   }
 
-  private Shown() {}
+  /**
+   * @return the short description of missing connection
+   */
+  public String title() {
+    return title;
+  }
 }

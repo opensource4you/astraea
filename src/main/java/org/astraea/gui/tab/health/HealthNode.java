@@ -30,6 +30,7 @@ import org.astraea.common.admin.Topic;
 import org.astraea.common.admin.TopicChecker;
 import org.astraea.common.admin.TopicConfigs;
 import org.astraea.gui.Context;
+import org.astraea.gui.Ui;
 import org.astraea.gui.pane.FirstPart;
 import org.astraea.gui.pane.PaneBuilder;
 
@@ -55,8 +56,10 @@ public class HealthNode {
                         (topics, partitions) -> {
                           var result = new LinkedHashMap<String, List<Map<String, Object>>>();
                           result.put("summary", summary(topics, partitions));
-                          result.put("partition", partitions);
-                          result.put("topic", topics);
+                          result.put("partitions", partitions);
+                          result.put("topics", topics);
+                          // the sidebar shows the number of partitions having trouble
+                          Ui.badge("health", partitions.size());
                           return result;
                         }))
             .build();
@@ -119,7 +122,7 @@ public class HealthNode {
    * @return the partitions which have no leader, can't accept the write, or lose some in-sync
    *     replicas
    */
-  static CompletionStage<List<Map<String, Object>>> badPartitions(Admin admin) {
+  public static CompletionStage<List<Map<String, Object>>> badPartitions(Admin admin) {
     return admin
         .topicNames(true)
         .thenCompose(

@@ -23,14 +23,23 @@ import java.util.Map;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionStage;
 import javafx.application.Platform;
+import javafx.geometry.Pos;
 import javafx.scene.Node;
 import javafx.scene.control.Alert;
 import javafx.scene.control.Button;
 import javafx.scene.control.ButtonType;
-import javafx.stage.Window;
+import javafx.scene.control.Hyperlink;
+import javafx.scene.control.Label;
+import javafx.scene.image.Image;
+import javafx.scene.image.ImageView;
+import javafx.scene.layout.HBox;
+import javafx.scene.layout.VBox;
+import org.astraea.common.MapUtils;
 import org.astraea.common.VersionUtils;
 import org.astraea.gui.Context;
+import org.astraea.gui.Ui;
 import org.astraea.gui.Updater;
+import org.astraea.gui.pane.Dialogs;
 import org.astraea.gui.pane.FirstPart;
 import org.astraea.gui.pane.PaneBuilder;
 import org.astraea.gui.pane.SecondPart;
@@ -100,10 +109,7 @@ public class AboutNode {
         () -> {
           try {
             var alert = new Alert(Alert.AlertType.CONFIRMATION);
-            Window.getWindows().stream()
-                .filter(Window::isFocused)
-                .findFirst()
-                .ifPresent(alert::initOwner);
+            Dialogs.style(alert, null);
             alert.setTitle("UPDATE");
             alert.setHeaderText("download the latest build and restart?");
             alert.setContentText(
@@ -131,6 +137,8 @@ public class AboutNode {
     var secondPart =
         SecondPart.builder()
             .buttonName("UPDATE")
+            // the update is not related to the rows
+            .global()
             // the update has its own question
             .selfConfirmed()
             .action(
@@ -166,6 +174,39 @@ public class AboutNode {
                           });
                 })
             .build();
-    return PaneBuilder.of().firstPart(firstPart).secondPart(secondPart).build();
+    return PaneBuilder.of().top(header()).firstPart(firstPart).secondPart(secondPart).build();
+  }
+
+  private static Node header() {
+    var logo = new ImageView();
+    var resource = AboutNode.class.getResource("/logo.png");
+    if (resource != null) logo.setImage(new Image(resource.toExternalForm(), 72, 72, true, true));
+    var name = new Label("Astraea");
+    name.getStyleClass().add("about-name");
+    var slogan = new Label("A desktop tool to look after Apache Kafka clusters");
+    slogan.getStyleClass().add("text-muted");
+    var version = new Label("version " + VersionUtils.VERSION + " (" + VersionUtils.REVISION + ")");
+    version.getStyleClass().addAll("text-muted", "mono");
+    var links = new HBox(16);
+    MapUtils.of(
+            "Web site",
+            "https://github.com/opensource4you/astraea",
+            "Documents",
+            "https://github.com/opensource4you/astraea/blob/main/docs/gui/README.md",
+            "Report an issue",
+            "https://github.com/opensource4you/astraea/issues",
+            "Download",
+            Updater.RELEASE_PAGE)
+        .forEach(
+            (text, url) -> {
+              var link = new Hyperlink(text);
+              link.setOnAction(e -> Ui.browse(url));
+              links.getChildren().add(link);
+            });
+    var texts = new VBox(4, name, slogan, version, links);
+    var box = new HBox(20, logo, texts);
+    box.setAlignment(Pos.CENTER_LEFT);
+    box.getStyleClass().addAll("card", "about-card");
+    return box;
   }
 }

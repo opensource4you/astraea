@@ -199,6 +199,8 @@ public class ClientNode {
     var firstPart =
         FirstPart.builder()
             .clickName("REFRESH")
+            .quickFilters(MapUtils.of("has lag", "lag>0", "no members", "members==0"))
+            .empty("No groups", "No consumer group or share group has joined this cluster yet.")
             .tableRefresher(
                 (argument, logger) ->
                     FutureUtils.combine(
@@ -244,6 +246,8 @@ public class ClientNode {
     var firstPart =
         FirstPart.builder()
             .clickName("REFRESH")
+            .quickFilters(MapUtils.of("has lag", "lag>0"))
+            .empty("No consumers", "No group is consuming any partition of this cluster.")
             .tableRefresher(
                 (argument, logger) ->
                     FutureUtils.combine(
@@ -283,6 +287,7 @@ public class ClientNode {
     var firstPart =
         FirstPart.builder()
             .clickName("REFRESH")
+            .empty("No transactions", "No transactional producer is using this cluster.")
             .tableRefresher(
                 (argument, logger) ->
                     context
@@ -319,6 +324,10 @@ public class ClientNode {
     var firstPart =
         FirstPart.builder()
             .clickName("REFRESH")
+            .empty(
+                "No producers",
+                "No producer has written to this cluster recently. The idle producers are"
+                    + " forgotten by brokers.")
             .tableRefresher(
                 (argument, logger) ->
                     context
@@ -341,10 +350,10 @@ public class ClientNode {
     return Slide.of(
             Side.TOP,
             MapUtils.of(
-                "group", groupNode(context),
-                "consumer", consumerNode(context),
-                "producer", producerNode(context),
-                "transaction", transactionNode(context)))
+                "groups", groupNode(context),
+                "consumers", consumerNode(context),
+                "producers", producerNode(context),
+                "transactions", transactionNode(context)))
         .node();
   }
 }

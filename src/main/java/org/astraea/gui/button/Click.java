@@ -37,6 +37,11 @@ public interface Click {
     return click;
   }
 
+  private static void run(Runnable runnable) {
+    if (Platform.isFxApplicationThread()) runnable.run();
+    else Platform.runLater(runnable);
+  }
+
   private static Click of(javafx.scene.control.Button btn) {
     return new Click() {
       @Override
@@ -56,20 +61,31 @@ public interface Click {
 
       @Override
       public void disable() {
-        if (Platform.isFxApplicationThread()) btn.setDisable(true);
-        else Platform.runLater(() -> btn.setDisable(true));
+        run(() -> btn.setDisable(true));
       }
 
       @Override
       public void enable() {
-        if (Platform.isFxApplicationThread()) btn.setDisable(false);
-        else Platform.runLater(() -> btn.setDisable(false));
+        run(() -> btn.setDisable(false));
       }
 
       @Override
       public void text(String text) {
-        if (Platform.isFxApplicationThread()) btn.setText(text);
-        else Platform.runLater(() -> btn.setText(text));
+        run(() -> btn.setText(text));
+      }
+
+      @Override
+      public void danger(boolean danger) {
+        run(
+            () -> {
+              btn.getStyleClass().removeAll("accent", "danger");
+              btn.getStyleClass().add(danger ? "danger" : "accent");
+            });
+      }
+
+      @Override
+      public void tip(String tip) {
+        run(() -> btn.setTooltip(new javafx.scene.control.Tooltip(tip)));
       }
     };
   }
@@ -86,4 +102,11 @@ public interface Click {
 
   /** change the text shown on the button */
   void text(String text);
+
+  /**
+   * @param danger true if the action destroys something, so the button gets the color of danger
+   */
+  void danger(boolean danger);
+
+  void tip(String tip);
 }

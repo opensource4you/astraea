@@ -19,8 +19,10 @@ package org.astraea.gui;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.atomic.AtomicReference;
 import javafx.stage.Stage;
 import org.astraea.common.admin.Admin;
@@ -42,6 +44,13 @@ public class Context {
 
   private BrokerCluster localCluster;
 
+  // the description of connected cluster. null means there is no connection
+  private volatile String cluster;
+
+  private volatile int brokers;
+
+  private final List<Runnable> connectionListeners = new CopyOnWriteArrayList<>();
+
   public Context() {}
 
   public Context(Admin admin) {
@@ -58,11 +67,65 @@ public class Context {
     return localCluster.bootstrapServers();
   }
 
+  /**
+   * @return true if the local cluster is started by this application
+   */
+  public synchronized boolean localClusterRunning() {
+    return localCluster != null;
+  }
+
   public synchronized void close() {
-    var admin = adminReference.getAndSet(null);
-    if (admin != null) admin.close();
+    disconnect();
     if (localCluster != null) localCluster.close();
     localCluster = null;
+  }
+
+  /** close all clients. The local cluster keeps running, so users can connect to it again. */
+  public void disconnect() {
+    var admin = adminReference.getAndSet(null);
+    if (admin != null) admin.close();
+    connectorClientReference.set(null);
+    if (brokerClients != null) brokerClients.clients.values().forEach(JndiClient::close);
+    brokerClients = null;
+    if (workerClients != null) workerClients.clients.values().forEach(JndiClient::close);
+    workerClients = null;
+    cluster = null;
+    brokers = 0;
+    connectionListeners.forEach(Runnable::run);
+  }
+
+  /**
+   * the admin is ready, so the main window can show the cluster.
+   *
+   * @param cluster the description of cluster shown to users
+   * @param brokers the number of brokers
+   */
+  public void connected(String cluster, int brokers) {
+    this.cluster = cluster;
+    this.brokers = brokers;
+    connectionListeners.forEach(Runnable::run);
+  }
+
+  /**
+   * @return the description of connected cluster, or empty if there is no connection
+   */
+  public Optional<String> cluster() {
+    return Optional.ofNullable(cluster);
+  }
+
+  /**
+   * @return the number of brokers known when connecting to the cluster
+   */
+  public int brokers() {
+    return brokers;
+  }
+
+  /**
+   * @param listener called when the connection is created or closed. It may be called by any
+   *     thread.
+   */
+  public void onConnectionChange(Runnable listener) {
+    connectionListeners.add(listener);
   }
 
   public void stage(Stage stage) {
@@ -114,13 +177,19 @@ public class Context {
 
   public Admin admin() {
     var admin = adminReference.get();
-    if (admin == null) throw new IllegalArgumentException("Please define bootstrap servers");
+    if (admin == null)
+      throw new NotConnectedException(
+          "Choose a cluster on the connection page, and then this page shows its data.");
     return admin;
   }
 
   public ConnectorClient connectorClient() {
     var connectorClient = connectorClientReference.get();
-    if (connectorClient == null) throw new IllegalArgumentException("Please define worker urls");
+    if (connectorClient == null)
+      throw new NotConnectedException(
+          "Kafka Connect is not set",
+          "Fill the url of Kafka Connect on the connection page, and then this page shows the"
+              + " connectors.");
     return connectorClient;
   }
 

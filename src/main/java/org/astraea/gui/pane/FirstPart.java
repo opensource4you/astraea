@@ -42,8 +42,13 @@ public class FirstPart {
   private final BiFunction<Argument, Logger, CompletionStage<Map<String, String>>> tipRefresher;
   private final Optional<Function<Argument, String>> confirmation;
   private final boolean cancellable;
+  private final boolean danger;
+  private final String description;
+  private final String emptyTitle;
+  private final String emptyMessage;
+  private final Map<String, String> quickFilters;
 
-  public FirstPart(
+  private FirstPart(
       Optional<SelectBox> selectBox,
       List<TextInput> textInputs,
       String clickName,
@@ -51,9 +56,19 @@ public class FirstPart {
           tableRefresher,
       BiFunction<Argument, Logger, CompletionStage<Map<String, String>>> tipRefresher,
       Optional<Function<Argument, String>> confirmation,
-      boolean cancellable) {
+      boolean cancellable,
+      boolean danger,
+      String description,
+      String emptyTitle,
+      String emptyMessage,
+      Map<String, String> quickFilters) {
     this.confirmation = confirmation;
     this.cancellable = cancellable;
+    this.danger = danger;
+    this.description = description;
+    this.emptyTitle = emptyTitle;
+    this.emptyMessage = emptyMessage;
+    this.quickFilters = quickFilters;
     this.selectBox = selectBox;
     this.textInputs = textInputs;
     this.clickName = clickName;
@@ -98,6 +113,41 @@ public class FirstPart {
     return cancellable;
   }
 
+  /**
+   * @return true if the action destroys something, so the button gets the color of danger
+   */
+  public boolean danger() {
+    return danger;
+  }
+
+  /**
+   * @return the explanation shown above the form. It could be empty
+   */
+  public String description() {
+    return description;
+  }
+
+  /**
+   * @return the title shown when there is no data
+   */
+  public String emptyTitle() {
+    return emptyTitle;
+  }
+
+  /**
+   * @return the message shown when there is no data. It tells users what to do next
+   */
+  public String emptyMessage() {
+    return emptyMessage;
+  }
+
+  /**
+   * @return the name of button and the query applied when the button is selected
+   */
+  public Map<String, String> quickFilters() {
+    return quickFilters;
+  }
+
   public static class Builder {
     private Builder() {}
 
@@ -110,6 +160,36 @@ public class FirstPart {
         (i, y) -> CompletableFuture.completedFuture(Map.of());
     private Optional<Function<Argument, String>> confirmation = Optional.empty();
     private boolean cancellable = false;
+    private boolean danger = false;
+    private String description = "";
+    private String emptyTitle = "Nothing to show";
+    private String emptyMessage = "";
+    private Map<String, String> quickFilters = Map.of();
+
+    public Builder danger() {
+      this.danger = true;
+      return this;
+    }
+
+    public Builder description(String description) {
+      this.description = description;
+      return this;
+    }
+
+    public Builder empty(String title, String message) {
+      this.emptyTitle = title;
+      this.emptyMessage = message;
+      return this;
+    }
+
+    /**
+     * @param quickFilters the name of button and the query applied when the button is selected. The
+     *     order of map is the order of buttons
+     */
+    public Builder quickFilters(Map<String, String> quickFilters) {
+      this.quickFilters = quickFilters;
+      return this;
+    }
 
     public Builder confirmation(Function<Argument, String> confirmation) {
       this.confirmation = Optional.of(confirmation);
@@ -174,7 +254,12 @@ public class FirstPart {
           tablesRefresher,
           tipRefresher,
           confirmation,
-          cancellable);
+          cancellable,
+          danger,
+          description,
+          emptyTitle,
+          emptyMessage,
+          quickFilters);
     }
   }
 }

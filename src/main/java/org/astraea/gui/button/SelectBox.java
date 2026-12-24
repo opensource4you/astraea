@@ -99,10 +99,11 @@ public interface SelectBox {
     for (var i = 0; i != nodes.size(); ++i) {
       var node = nodes.get(i);
       GridPane.setHalignment(node, HPos.LEFT);
-      GridPane.setMargin(node, new Insets(5, 5, 5, 5));
+      GridPane.setMargin(node, new Insets(4, 16, 4, 0));
       grid.add(node, i % sizeOfColumns, i / sizeOfColumns);
     }
-    grid.setAlignment(Pos.CENTER);
+    grid.setAlignment(Pos.CENTER_LEFT);
+    grid.getStyleClass().add("select-box");
     return grid;
   }
 }
