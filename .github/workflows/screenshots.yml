@@ -11,6 +11,9 @@ concurrency:
   group: screenshots-${{ github.ref }}
   cancel-in-progress: true
 
+permissions:
+  contents: write
+
 jobs:
   screenshots:
     runs-on: ubuntu-latest
@@ -30,3 +33,18 @@ jobs:
           name: screenshots
           path: build/screenshots
           if-no-files-found: warn
+      # the artifacts can't be downloaded from everywhere, so the screenshots are also pushed to
+      # a branch. It is used during the development of redesign only.
+      - name: push screenshots to a branch
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cd build/screenshots || exit 0
+          git init -q -b shots
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git commit -q -m "screenshots of $GITHUB_SHA"
+          git push -f "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" \
+            "shots:refs/heads/screenshots/${GITHUB_REF_NAME}"
