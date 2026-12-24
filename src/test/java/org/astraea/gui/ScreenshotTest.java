@@ -167,7 +167,16 @@ public class ScreenshotTest {
       // connect to the cluster
       onFx(
           () -> {
-            var field = (TextField) scene.getRoot().lookup(".text-field");
+            var field =
+                scene.getRoot().lookupAll(".text-field").stream()
+                    .filter(
+                        n ->
+                            n instanceof TextField t
+                                && t.getPromptText() != null
+                                && t.getPromptText().startsWith("host:port of brokers"))
+                    .map(n -> (TextField) n)
+                    .findFirst()
+                    .orElseThrow();
             field.setText(service.bootstrapServers());
             scene.getRoot().lookupAll(".button").stream()
                 .filter(n -> n instanceof Button b && "CONNECT".equals(b.getText()))
