@@ -64,7 +64,7 @@ public final class Format {
           "\\b(ok|stable|running|finalized|leader|sync|voter|ongoing|alive)\\b|^complete",
           Pattern.CASE_INSENSITIVE);
 
-  static boolean identifier(String key) {
+  public static boolean identifier(String key) {
     var words = Arrays.asList(key.toLowerCase(Locale.ROOT).split("[^a-z]+"));
     return IDENTIFIER_WORDS.stream().anyMatch(words::contains);
   }

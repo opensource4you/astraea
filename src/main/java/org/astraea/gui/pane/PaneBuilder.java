@@ -373,6 +373,7 @@ public class PaneBuilder {
     var button = new MenuButton("auto: off");
     button.setGraphic(new FontIcon(Feather.CLOCK));
     button.getStyleClass().addAll("flat", "tool-button");
+    button.setMinWidth(Region.USE_PREF_SIZE);
     button.setTooltip(new Tooltip("reload the data periodically while this page is displayed"));
     var group = new ToggleGroup();
     var timeline = new AtomicReference<Timeline>();

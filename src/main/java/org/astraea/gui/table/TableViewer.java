@@ -318,7 +318,9 @@ public interface TableViewer {
         }
         var text = Format.text(key, item);
         setText(text);
-        setAlignment(Format.numeric(item) ? Pos.CENTER_RIGHT : Pos.CENTER_LEFT);
+        // the identifiers are names rather than quantities, so they are aligned like the text
+        setAlignment(
+            Format.numeric(item) && !Format.identifier(key) ? Pos.CENTER_RIGHT : Pos.CENTER_LEFT);
         var tone = Format.tone(key, item);
         if (!tone.isEmpty()) getStyleClass().add("cell-" + tone);
         var tip = tips.get(key);
@@ -438,6 +440,8 @@ public interface TableViewer {
       // ---------------------------------[tools]---------------------------------//
       rotateButton.setGraphic(new FontIcon(Feather.ROTATE_CW));
       rotateButton.getStyleClass().addAll("flat", "tool-button");
+      rotateButton.setMinWidth(Region.USE_PREF_SIZE);
+      exportButton.setMinWidth(Region.USE_PREF_SIZE);
       rotateButton.setTooltip(
           new Tooltip(
               "switch the rows and the columns of table.\n"
@@ -1192,6 +1196,8 @@ public interface TableViewer {
           (name, query) -> {
             var button = new ToggleButton(name);
             button.getStyleClass().add("chip");
+            // the filter gets narrow instead of cutting the names of buttons
+            button.setMinWidth(Region.USE_PREF_SIZE);
             button.setTooltip(new Tooltip("filter: " + query));
             button.setOnAction(ignored -> render());
             quickQueries.put(button, query);

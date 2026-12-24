@@ -724,7 +724,7 @@
 
 .query-field {
   -fx-pref-column-count: 30;
-  -fx-min-width: 18em;
+  -fx-min-width: 10em;
 }
 
 .query-clear {

@@ -27,6 +27,8 @@ public interface Click {
     var button = new javafx.scene.control.Button(name);
     // the style defined by AtlantaFX
     button.getStyleClass().add("accent");
+    // the name of action is never cut
+    button.setMinWidth(javafx.scene.layout.Region.USE_PREF_SIZE);
     if (name.equals("REFRESH")) button.setGraphic(new FontIcon(Feather.REFRESH_CW));
     return of(button);
   }

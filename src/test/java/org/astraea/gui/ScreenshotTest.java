@@ -175,6 +175,87 @@ public class ScreenshotTest {
     return button -> button.getTooltip() != null && button.getTooltip().getText().contains(text);
   }
 
+  private static void press(Scene scene, KeyCode code, boolean shift, boolean control, boolean alt)
+      throws Exception {
+    runFx(
+        () ->
+            Event.fireEvent(
+                scene.getFocusOwner() == null ? scene.getRoot() : scene.getFocusOwner(),
+                new KeyEvent(KeyEvent.KEY_PRESSED, "", "", code, shift, control, alt, false)));
+    settle(scene);
+  }
+
+  private static String title(Scene scene) throws Exception {
+    return onFx(
+        () ->
+            find(scene, ".page-title", Label.class, l -> true).stream()
+                .findFirst()
+                .map(Label::getText)
+                .orElse(""));
+  }
+
+  private static boolean shown(Scene scene, String selector) throws Exception {
+    return onFx(() -> !find(scene, selector, Node.class, n -> true).isEmpty());
+  }
+
+  /** the shortcuts must do what the help says. */
+  private static void shortcuts(Scene scene) throws Exception {
+    Ui.open("overview");
+    settle(scene);
+    runFx(() -> scene.getRoot().requestFocus());
+    // Ctrl+2 opens the second page
+    press(scene, KeyCode.DIGIT2, false, true, false);
+    Assertions.assertTrue(title(scene).startsWith("Brokers"), title(scene));
+    // Ctrl+Tab and Ctrl+Shift+Tab switch the tabs
+    var first = title(scene);
+    press(scene, KeyCode.TAB, false, true, false);
+    Assertions.assertNotEquals(first, title(scene));
+    press(scene, KeyCode.TAB, true, true, false);
+    Assertions.assertEquals(first, title(scene));
+    // Alt+Left and Alt+Right walk through the history
+    runFx(() -> scene.getRoot().requestFocus());
+    press(scene, KeyCode.LEFT, false, false, true);
+    Assertions.assertTrue(title(scene).startsWith("Overview"), title(scene));
+    press(scene, KeyCode.RIGHT, false, false, true);
+    Assertions.assertTrue(title(scene).startsWith("Brokers"), title(scene));
+    // Ctrl+F moves the focus to the filter
+    press(scene, KeyCode.F, false, true, false);
+    Assertions.assertTrue(
+        onFx(
+            () ->
+                scene.getFocusOwner() != null
+                    && scene.getFocusOwner().getStyleClass().contains("query-field")));
+    // Ctrl+B collapses the navigation
+    press(scene, KeyCode.B, false, true, false);
+    Assertions.assertTrue(shown(scene, ".sidebar.collapsed"));
+    press(scene, KeyCode.B, false, true, false);
+    Assertions.assertFalse(shown(scene, ".sidebar.collapsed"));
+    // Ctrl+K opens the command palette, and Esc closes it
+    press(scene, KeyCode.K, false, true, false);
+    Assertions.assertTrue(shown(scene, ".palette-layer"));
+    press(scene, KeyCode.ESCAPE, false, false, false);
+    Assertions.assertFalse(shown(scene, ".palette-layer"));
+    // Ctrl+L opens the history of messages
+    press(scene, KeyCode.L, false, true, false);
+    Assertions.assertTrue(shown(scene, ".log-drawer"));
+    press(scene, KeyCode.ESCAPE, false, false, false);
+    Assertions.assertFalse(shown(scene, ".log-drawer"));
+    // Ctrl+Shift+L switches the theme
+    press(scene, KeyCode.L, true, true, false);
+    Assertions.assertTrue(shown(scene, ".theme-light"));
+    press(scene, KeyCode.L, true, true, false);
+    Assertions.assertTrue(shown(scene, ".theme-dark"));
+    // Ctrl+Plus and Ctrl+0 change the size of font
+    var style = onFx(() -> scene.getRoot().getStyle());
+    press(scene, KeyCode.EQUALS, false, true, false);
+    Assertions.assertNotEquals(style, onFx(() -> scene.getRoot().getStyle()));
+    press(scene, KeyCode.DIGIT0, false, true, false);
+    Assertions.assertEquals(style, onFx(() -> scene.getRoot().getStyle()));
+    // F5 reloads the page
+    press(scene, KeyCode.F5, false, false, false);
+    Assertions.assertEquals(List.of(), errors(scene));
+  }
+
   private static String fileName(String text) {
     return text.toLowerCase(Locale.ROOT).replaceAll("[^a-z0-9]+", "-");
   }
@@ -326,6 +407,8 @@ public class ScreenshotTest {
           for (var error : errors(scene)) failures.add(page + " / " + name + ": " + error);
         }
       }
+
+      shortcuts(scene);
 
       // the filter typed by users
       Ui.navigator().open("topic", "partitions", "topic=orders && partition<3");

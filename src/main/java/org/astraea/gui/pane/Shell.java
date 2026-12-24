@@ -293,6 +293,10 @@ public final class Shell {
     description.getStyleClass().add("page-description");
     var titles = new VBox(title, description);
     titles.setAlignment(Pos.CENTER_LEFT);
+    // the long description is cut instead of squeezing the buttons
+    titles.setMinWidth(0);
+    title.setMinWidth(0);
+    description.setMinWidth(0);
 
     var search = new Button("Search pages and actions");
     search.setGraphic(new FontIcon(Feather.SEARCH));
@@ -303,10 +307,13 @@ public final class Shell {
     var searchHint = new Label("Ctrl K");
     searchHint.getStyleClass().add("kbd");
     search.setContentDisplay(ContentDisplay.LEFT);
+    searchHint.setMinWidth(Region.USE_PREF_SIZE);
     var searchBox = new HBox(6, search, searchHint);
     searchBox.setAlignment(Pos.CENTER);
+    searchBox.setMinWidth(Region.USE_PREF_SIZE);
 
     connection.getStyleClass().add("connection-chip");
+    connection.setMinWidth(Region.USE_PREF_SIZE);
     connection.setFocusTraversable(false);
     connection.setOnAction(ignored -> open("connection", null, null));
 
@@ -527,7 +534,7 @@ public final class Shell {
         cluster
             .map(
                 c ->
-                    (c.length() > 36 ? c.substring(0, 36) + "..." : c)
+                    (c.length() > 28 ? c.substring(0, 28) + "..." : c)
                         + "  \u00b7  "
                         + Format.plural(context.brokers(), "broker"))
             .orElse("Not connected"));
