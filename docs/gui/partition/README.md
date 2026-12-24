@@ -7,7 +7,7 @@
 *顯示出所有`topic`的個`partition`資料*
 
 ![](partition_partition_2.png)
-*指定所有名稱結尾是1的`topic`*
+*指定所有名稱結尾是1的`topic`（此圖與以下圖片為舊版畫面）*
 
 
 搬移`partition`時，需要先選擇特定`topic`，此時會列出此`topic`旗下所有的`partition`

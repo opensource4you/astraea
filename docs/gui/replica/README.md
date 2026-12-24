@@ -3,7 +3,7 @@
 - [replicas 搬移](#搬移-replicas) 
 
 ## 調閱 replicas 基本資訊
-`Replica` 頁面提供您查詢 `kafka replica` 的資訊
+`Topics` 頁面的 `replicas` 頁籤提供您查詢 `kafka replica` 的資訊
 * 預設會查詢所有 `replicas` , 並且印出所有資訊 
 ![all replicas](replica_all.png)
 

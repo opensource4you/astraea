@@ -1,6 +1,6 @@
 ### data
 
-`data` 頁面提供您直接讀寫 `topic` 內的資料
+`Records` 頁面提供您直接讀寫 `topic` 內的資料
 
 - [read](#read)
 - [write](#write)
@@ -9,14 +9,15 @@
 
 ## read
 `read` 提供您調閱 `topic` 資料
-* 可以透過搜尋欄，增加查詢條件（支援Regex)
-* records：預期取得多少幾筆資料
-* timeout：可以等待多久時間（直到資料回傳）
+* topics：要讀取的 `topic`，多個用逗號分隔，可以用 `*`（例如 `orders,payment-*`）。留空代表讀取所有非內部的 `topic`
+* records：每個 partition 讀取最新的幾筆資料
+* timeout：可以等待多久時間（直到資料回傳），例如 `3s`、`500ms`
+* 讀回的資料可以透過過濾欄增加查詢條件。在列上雙擊可以在右側看到完整的 key 與 value，JSON 會自動排版
 ![client_read](../client/client_read.png)
 
 
 ## write
-`write` 提供您單筆 `Key\Value` 寫入指定的`topic` 和 `partition`
+`write` 提供您單筆 `Key\Value` 寫入指定的`topic` 和 `partition`。`partition` 留空時依 key 決定，`timestamp` 留空時為目前時間
 ![client_producer](../client/client_write.png)
 
 
@@ -35,7 +36,7 @@
 - `topic`：寫入之目標 `topic`
 - `format`：格式選擇 `csv` `json`
 
-範例：讀取檔案後套用以下設定
+範例：讀取檔案後套用以下設定（以下兩張為舊版畫面）
 ![client_import_csv_setting](../client/client_import_csv_setting.png)
 套用後如下圖所示，可以讀取到剛寫入的資料
 ![client_import_csv_push](../client/client_import_csv_push.png)

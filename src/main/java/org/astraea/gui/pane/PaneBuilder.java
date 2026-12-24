@@ -192,6 +192,8 @@ public class PaneBuilder {
       if (!part.description().isBlank()) {
         var description = new Label(part.description());
         description.setWrapText(true);
+        // the table must not squeeze the description into a single line
+        description.setMinHeight(Region.USE_PREF_SIZE);
         description.getStyleClass().add("form-description");
         nodes.add(description);
       }
@@ -204,7 +206,9 @@ public class PaneBuilder {
       form.getChildren().setAll(nodes);
       form.getStyleClass().add("form-card");
       form.setMaxWidth(760);
+      form.setMinHeight(Region.USE_PREF_SIZE);
       var box = new HBox(form);
+      box.setMinHeight(Region.USE_PREF_SIZE);
       HBox.setHgrow(form, Priority.ALWAYS);
       box.setAlignment(Pos.TOP_LEFT);
       firstControl = box;

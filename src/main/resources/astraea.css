@@ -759,6 +759,17 @@
   -fx-text-fill: -color-fg-default;
 }
 
+.tool-button:selected,
+.tool-button:selected:hover,
+.tool-button:selected:focused {
+  -fx-background-color: -color-accent-subtle;
+  -fx-text-fill: -color-accent-fg;
+}
+
+.tool-button:selected .ikonli-font-icon {
+  -fx-icon-color: -color-accent-fg;
+}
+
 .chip {
   -fx-background-color: -color-border-default, -color-bg-default;
   -fx-background-insets: 0, 1;
