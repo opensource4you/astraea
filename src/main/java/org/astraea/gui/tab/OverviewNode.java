@@ -183,7 +183,7 @@ public final class OverviewNode {
     var card = new VBox(4, titleLabel, valueLabel, subtitleLabel);
     card.getStyleClass().add("card");
     if (!tone.isEmpty()) card.getStyleClass().add("card-" + tone);
-    card.setPrefWidth(214);
+    card.setPrefWidth(190);
     card.setMinHeight(112);
     if (action != null) {
       card.getStyleClass().add("card-link");

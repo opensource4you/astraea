@@ -31,8 +31,14 @@
   -astraea-shadow: rgba(31, 35, 40, 0.18);
 }
 
+.shell-frame,
 .shell {
   -fx-background-color: -color-bg-default;
+}
+
+/* the hint of field is useful even if the field is focused */
+.text-input:focused {
+  -fx-prompt-text-fill: -color-fg-subtle;
 }
 
 .text-muted {
@@ -71,7 +77,7 @@
 }
 
 .header-button .ikonli-font-icon {
-  -fx-icon-size: 1.25em;
+  -fx-icon-size: 18px;
   -fx-icon-color: -color-fg-muted;
 }
 
@@ -181,7 +187,7 @@
 
 .sidebar-item .ikonli-font-icon {
   -fx-icon-color: -color-fg-muted;
-  -fx-icon-size: 1.15em;
+  -fx-icon-size: 16px;
 }
 
 .sidebar-item:hover {
@@ -200,7 +206,7 @@
 .sidebar-item:selected,
 .sidebar-item:selected:hover,
 .sidebar-item:selected:focused {
-  -fx-background-color: -astraea-brand, -color-accent-subtle;
+  -fx-background-color: -astraea-brand, -color-bg-subtle;
   -fx-background-insets: 0, 0 0 0 3;
 }
 
@@ -469,7 +475,9 @@
 }
 
 .card-success {
-  -fx-background-color: -color-success-emphasis, -color-success-subtle;
+  -fx-background-color: -color-success-emphasis, -color-bg-default, -color-success-subtle;
+  -fx-background-insets: 0, 1, 1;
+  -fx-background-radius: 8, 7, 7;
 }
 
 .card-success .card-value {
@@ -477,7 +485,9 @@
 }
 
 .card-warning {
-  -fx-background-color: -color-warning-emphasis, -color-warning-subtle;
+  -fx-background-color: -color-warning-emphasis, -color-bg-default, -color-warning-subtle;
+  -fx-background-insets: 0, 1, 1;
+  -fx-background-radius: 8, 7, 7;
 }
 
 .card-warning .card-value {
@@ -485,7 +495,9 @@
 }
 
 .card-danger {
-  -fx-background-color: -color-danger-emphasis, -color-danger-subtle;
+  -fx-background-color: -color-danger-emphasis, -color-bg-default, -color-danger-subtle;
+  -fx-background-insets: 0, 1, 1;
+  -fx-background-radius: 8, 7, 7;
 }
 
 .card-danger .card-value {
@@ -601,7 +613,9 @@
 }
 
 .banner.banner-error {
-  -fx-background-color: -color-danger-emphasis, -color-danger-subtle;
+  -fx-background-color: -color-danger-emphasis, -color-bg-default, -color-danger-subtle;
+  -fx-background-insets: 0, 1, 1;
+  -fx-background-radius: 6, 5, 5;
 }
 
 .banner.banner-error .label {
@@ -613,7 +627,9 @@
 }
 
 .banner.banner-success {
-  -fx-background-color: -color-success-emphasis, -color-success-subtle;
+  -fx-background-color: -color-success-emphasis, -color-bg-default, -color-success-subtle;
+  -fx-background-insets: 0, 1, 1;
+  -fx-background-radius: 6, 5, 5;
 }
 
 .banner.banner-success .ikonli-font-icon {
@@ -628,7 +644,7 @@
 }
 
 .empty-icon {
-  -fx-icon-size: 3em;
+  -fx-icon-size: 44px;
   -fx-icon-color: -color-fg-subtle;
 }
 
@@ -762,7 +778,9 @@
 .chip:selected,
 .chip:selected:hover,
 .chip:selected:focused {
-  -fx-background-color: -color-accent-emphasis, -color-accent-subtle;
+  -fx-background-color: -color-accent-emphasis, -color-bg-default, -color-accent-subtle;
+  -fx-background-insets: 0, 1, 1;
+  -fx-background-radius: 100, 100, 100;
   -fx-text-fill: -color-accent-fg;
 }
 

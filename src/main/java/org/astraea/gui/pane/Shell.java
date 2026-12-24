@@ -122,6 +122,7 @@ public final class Shell {
   private final List<Node> collapsible = new ArrayList<>();
 
   private final StackPane root = new StackPane();
+  private final BorderPane frame = new BorderPane();
   private final BorderPane main = new BorderPane();
   private final VBox sidebar = new VBox();
   private final Label title = new Label();
@@ -156,10 +157,13 @@ public final class Shell {
     this.theme = preferences.get(Preferences.THEME, DARK).equals(LIGHT) ? LIGHT : DARK;
     this.fontSize = preferences.get(Preferences.FONT_SIZE, DEFAULT_FONT_SIZE);
 
+    // the navigation takes the whole height, and the header belongs to the page
     main.setTop(header());
-    main.setLeft(sidebar());
-    main.setBottom(footer());
     main.getStyleClass().add("shell");
+    frame.setLeft(sidebar());
+    frame.setCenter(main);
+    frame.setBottom(footer());
+    frame.getStyleClass().add("shell-frame");
 
     toasts.setAlignment(Pos.BOTTOM_RIGHT);
     toasts.setPickOnBounds(false);
@@ -168,7 +172,7 @@ public final class Shell {
 
     buildLog();
     buildPalette();
-    root.getChildren().setAll(main, toasts, logDrawer, paletteLayer);
+    root.getChildren().setAll(frame, toasts, logDrawer, paletteLayer);
     root.getStyleClass().add("shell-root");
 
     applyTheme();

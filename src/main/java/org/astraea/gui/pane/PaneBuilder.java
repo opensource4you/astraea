@@ -559,6 +559,16 @@ public class PaneBuilder {
           () -> {
             var selected = tableViewer.selectedCount();
             var targets = tableViewer.targetData().size();
+            if (danger) {
+              // the dangerous action never guesses the rows
+              tableViewClick.text(selected > 0 ? name + " " + selected + " selected" : name);
+              tableViewClick.tip(
+                  "select the rows first. Click a row, and use Ctrl or Shift to select more"
+                      + " rows");
+              if (selected > 0) tableViewClick.enable();
+              else tableViewClick.disable();
+              return;
+            }
             tableViewClick.text(
                 selected > 0 ? name + " " + selected + " selected" : name + " all " + targets);
             tableViewClick.tip(
@@ -569,6 +579,10 @@ public class PaneBuilder {
     }
     Runnable action =
         () -> {
+          if (danger && !secondPart.global() && tableViewer.selectedCount() == 0) {
+            status.text("select the rows to " + name.toLowerCase() + " first");
+            return;
+          }
           var items = tableViewer.targetData();
           if (items.isEmpty() && !secondPart.global()) {
             status.text("there is no row to " + name.toLowerCase());
