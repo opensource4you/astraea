@@ -675,6 +675,13 @@ class AdminImpl implements Admin {
             gs ->
                 gs.stream()
                     .filter(g -> g.type().isPresent())
+                    // the classic protocol is also used by other applications (for example, the
+                    // workers of Kafka Connect), and they can't be described as consumer groups
+                    .filter(
+                        g ->
+                            g.type().get() != org.apache.kafka.common.GroupType.CLASSIC
+                                || g.protocol().isEmpty()
+                                || g.protocol().equals("consumer"))
                     .collect(
                         Collectors.groupingBy(
                             g -> GroupType.of(g.type().get()),

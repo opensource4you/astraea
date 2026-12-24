@@ -418,6 +418,15 @@ public class ScreenshotTest {
                     .allMatch(Node::isDisabled)));
     runFx(() -> table(scene).getSelectionModel().select(0));
     settle(scene);
+    Supplier<String> loaded =
+        () ->
+            find(scene, ".table-footer .total-label", Label.class, l -> true).stream()
+                .findFirst()
+                .map(Label::getText)
+                .orElse("");
+    var beforeDelete = onFx(loaded);
+    // the time of loading is shown by seconds
+    sleep(1100);
     fireLater(scene, ".button", b -> "DELETE 1 selected".equals(b.getText()));
     var confirmation = dialog(scene);
     snapshot(confirmation, dir, "73-delete-confirmation");
@@ -444,6 +453,8 @@ public class ScreenshotTest {
       Assertions.assertFalse(names.contains("demo-created"), names.toString());
     }
     // the table is reloaded after the action
+    Assertions.assertNotEquals(beforeDelete, onFx(loaded));
+    // the cluster needs time to delete the topic
     fire(scene, ".button", b -> "REFRESH".equals(b.getText()));
     settle(scene);
     Assertions.assertEquals(0, rows(scene));
@@ -512,7 +523,7 @@ public class ScreenshotTest {
             () ->
                 find(scene, ".connection-chip", ButtonBase.class, b -> true).stream()
                     .allMatch(b -> b.getText().equals("Not connected"))));
-    snapshot(scene, dir, "94-light-disconnected");
+    snapshot(scene, dir, "94-disconnected");
     runFx(() -> field(scene, "host:port of brokers").setText(""));
     // the recent connection fills the form
     fire(scene, ".chip", b -> bootstrapServers.equals(b.getText()));
@@ -526,6 +537,42 @@ public class ScreenshotTest {
     settle(scene);
     Assertions.assertTrue(title(scene).startsWith("Overview"), title(scene));
     Assertions.assertEquals(List.of(), errors(scene));
+  }
+
+  /** the trouble of cluster must be visible at once. */
+  private static void brokerDown(Scene scene, Path dir, Service service) throws Exception {
+    service.close(2);
+    Ui.open("overview");
+    settle(scene);
+    // the cluster needs time to notice the dead broker
+    var noticed = false;
+    for (var count = 0; count < 30 && !noticed; count++) {
+      sleep(2000);
+      fire(scene, ".button", b -> "REFRESH".equals(b.getText()));
+      settle(scene);
+      noticed = shown(scene, ".card-danger");
+    }
+    Assertions.assertTrue(noticed, "the overview does not show the trouble: " + errors(scene));
+    snapshot(scene, dir, "95-broker-down-overview");
+    // the navigation shows the number of partitions having trouble
+    Assertions.assertTrue(
+        onFx(
+            () ->
+                find(scene, ".sidebar-badge", Label.class, l -> true).stream()
+                    .anyMatch(l -> !l.getText().isBlank())),
+        "no badge");
+    Ui.open("health");
+    settle(scene);
+    snapshot(scene, dir, "96-broker-down-health");
+    Ui.navigator().open("topic", "replicas", "");
+    settle(scene);
+    fire(scene, ".chip", b -> "offline".equals(b.getText()));
+    settle(scene);
+    Assertions.assertTrue(rows(scene) > 0, "no offline replica is shown");
+    snapshot(scene, dir, "97-broker-down-replicas");
+    Ui.navigator().open("broker", "brokers", null);
+    settle(scene);
+    snapshot(scene, dir, "98-broker-down-brokers");
   }
 
   private static String fileName(String text) {
@@ -602,8 +649,10 @@ public class ScreenshotTest {
     // the preferences of developers must not change the screenshots
     System.setProperty("astraea.home", Files.createTempDirectory("astraea-screenshots").toString());
     var failures = new ArrayList<String>();
-    try (var service = Service.builder().numberOfBrokers(3).build()) {
+    try (var service = Service.builder().numberOfBrokers(3).numberOfWorkers(1).build()) {
       seed(service.bootstrapServers());
+      var jmxPort = String.valueOf(service.jmxServiceURL().getPort());
+      var workerUrl = service.workerUrl();
       Platform.startup(() -> {});
       var stageRef = new AtomicReference<Stage>();
       runFx(
@@ -638,8 +687,15 @@ public class ScreenshotTest {
       settle(scene);
       snapshot(scene, dir, "01-connection-invalid");
 
-      // connect to the cluster
-      runFx(() -> bootstrap.get().setText(service.bootstrapServers()));
+      // connect to the cluster, its JMX and its Kafka Connect
+      runFx(
+          () -> {
+            bootstrap.get().setText(service.bootstrapServers());
+            field(scene, "optional. needed by the metrics pages").setText(jmxPort);
+            field(scene, "optional. host:port of Kafka Connect")
+                .setText(workerUrl.getHost() + ":" + workerUrl.getPort());
+            field(scene, "optional. needed by the metrics of connectors").setText(jmxPort);
+          });
       settle(scene);
       snapshot(scene, dir, "02-connection");
       fire(scene, ".button", b -> "CONNECT".equals(b.getText()));
@@ -694,6 +750,7 @@ public class ScreenshotTest {
       fire(scene, ".chip", b -> "leaders".equals(b.getText()));
       settle(scene);
       snapshot(scene, dir, "81-quick-filter");
+      fire(scene, ".chip", b -> "leaders".equals(b.getText()));
 
       // the details of a row
       Ui.navigator().open("topic", "topics", "topic=orders");
@@ -787,8 +844,10 @@ public class ScreenshotTest {
       Ui.open("connection");
       settle(scene);
       snapshot(scene, dir, "93-light-connection");
+      fire(scene, ".header-button", tip("theme"));
 
       reconnect(scene, dir, service.bootstrapServers());
+      brokerDown(scene, dir, service);
 
       runFx(() -> stageRef.get().close());
     }

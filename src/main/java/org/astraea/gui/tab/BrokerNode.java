@@ -420,10 +420,17 @@ public class BrokerNode {
                             .collect(
                                 Collectors.toMap(
                                     LogMetrics.LogCleanerManager.Gauge::metricsName,
-                                    m ->
-                                        m.type() == LogMetrics.LogCleanerManager.UNCLEANABLE_BYTES
-                                            ? (Object) DataSize.Byte.of(m.value())
-                                            : m.value())))
+                                    m -> {
+                                      // the type of value depends on the metrics (some of them
+                                      // are integer), so it can't be cast to long directly
+                                      var value =
+                                          (Number)
+                                              m.beanObject().attributes().get(HasGauge.VALUE_KEY);
+                                      return m.type()
+                                              == LogMetrics.LogCleanerManager.UNCLEANABLE_BYTES
+                                          ? (Object) DataSize.Byte.of(value.longValue())
+                                          : value;
+                                    })))
                 .orElse(Map.of());
 
     var firstPart =

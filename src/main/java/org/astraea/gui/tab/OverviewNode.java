@@ -25,6 +25,8 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.CompletionStage;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
 import javafx.application.Platform;
 import javafx.geometry.Pos;
 import javafx.scene.Node;
@@ -95,12 +97,24 @@ public final class OverviewNode {
       List<Load> loads) {}
 
   static Summary summary(
-      List<Broker> brokers,
+      List<Broker> liveBrokers,
       List<Partition> partitions,
       Collection<String> internalTopics,
       int groups,
       List<Map<String, Object>> badPartitions,
       Optional<QuorumInfo> quorum) {
+    // the dead brokers are not listed by the cluster, but they still own the replicas
+    var known = liveBrokers.stream().map(Broker::id).collect(Collectors.toSet());
+    var brokers =
+        Stream.concat(
+                liveBrokers.stream(),
+                partitions.stream()
+                    .flatMap(p -> p.replicas().stream())
+                    .map(Broker::id)
+                    .filter(id -> !known.contains(id))
+                    .distinct()
+                    .map(id -> Broker.of(id, "", -1)))
+            .toList();
     var loads =
         brokers.stream()
             .sorted(Comparator.comparingInt(Broker::id))
@@ -218,7 +232,14 @@ public final class OverviewNode {
             card(
                 "Brokers",
                 String.valueOf(summary.brokers()),
-                summary.offlineBrokers() > 0 ? summary.offlineBrokers() + " offline" : "all online",
+                summary.offlineBrokers() > 0
+                    ? summary.offlineBrokers()
+                        + " offline: "
+                        + summary.loads().stream()
+                            .filter(Load::offline)
+                            .map(load -> String.valueOf(load.id()))
+                            .collect(Collectors.joining(", "))
+                    : "all online",
                 summary.offlineBrokers() > 0 ? "danger" : "",
                 () -> Ui.navigator().open("broker", "brokers", null)),
             card(

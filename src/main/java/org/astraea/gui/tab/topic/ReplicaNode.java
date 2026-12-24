@@ -82,9 +82,12 @@ class ReplicaNode {
               result.put(PARTITION_KEY, replica.partition());
               result.put("broker", replica.brokerId());
               result.put(STATE_KEY, state(replica));
-              result.put("lag", replica.lag());
-              result.put("size", DataSize.Byte.of(replica.size()));
-              if (leaderSize > replica.size()) {
+              // the broker hosting the offline replica can't tell the lag and the size
+              if (!replica.isOffline()) {
+                result.put("lag", replica.lag());
+                result.put("size", DataSize.Byte.of(replica.size()));
+              }
+              if (!replica.isOffline() && leaderSize > replica.size()) {
                 result.put(LEADER_SIZE_KEY, DataSize.Byte.of(leaderSize));
                 result.put(
                     PROGRESS_KEY,

@@ -20,7 +20,9 @@ import java.time.Duration;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.concurrent.CompletionStage;
+import java.util.concurrent.TimeUnit;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 import javafx.scene.Node;
@@ -44,6 +46,9 @@ public class HealthNode {
   private static final String NO_WRITE = "no write (1 hour)";
   private static final String UNBALANCED = "unbalanced";
 
+  /** the max time to wait for the checks of topics */
+  private static final Duration TOPIC_CHECK_TIMEOUT = Duration.ofSeconds(10);
+
   public static Node of(Context context) {
     var firstPart =
         FirstPart.builder()
@@ -51,11 +56,28 @@ public class HealthNode {
             .tablesRefresher(
                 (argument, logger) ->
                     FutureUtils.combine(
-                        badTopics(context.admin()),
+                        // the checks of topics read the offsets, and they get stuck when the
+                        // partitions have no leader. The trouble of partitions must be shown
+                        // anyway, so the slow checks are skipped.
+                        badTopics(context.admin())
+                            .toCompletableFuture()
+                            .orTimeout(TOPIC_CHECK_TIMEOUT.toSeconds(), TimeUnit.SECONDS)
+                            .handle(
+                                (topics, error) -> {
+                                  if (error == null) return Optional.of(topics);
+                                  logger.log(
+                                      "the checks of topics are skipped, since the cluster does"
+                                          + " not answer in "
+                                          + TOPIC_CHECK_TIMEOUT.toSeconds()
+                                          + " seconds");
+                                  return Optional.<List<Map<String, Object>>>empty();
+                                }),
                         badPartitions(context.admin()),
-                        (topics, partitions) -> {
+                        (checkedTopics, partitions) -> {
+                          var topics = checkedTopics.orElse(List.of());
                           var result = new LinkedHashMap<String, List<Map<String, Object>>>();
-                          result.put("summary", summary(topics, partitions));
+                          result.put(
+                              "summary", summary(topics, partitions, checkedTopics.isPresent()));
                           result.put("partitions", partitions);
                           result.put("topics", topics);
                           // the sidebar shows the number of partitions having trouble
@@ -72,11 +94,29 @@ public class HealthNode {
    */
   static List<Map<String, Object>> summary(
       List<Map<String, Object>> topics, List<Map<String, Object>> partitions) {
+    return summary(topics, partitions, true);
+  }
+
+  /**
+   * @param topicsChecked false if the checks of topics are skipped
+   */
+  static List<Map<String, Object>> summary(
+      List<Map<String, Object>> topics,
+      List<Map<String, Object>> partitions,
+      boolean topicsChecked) {
     return Stream.concat(
             Stream.of(NO_LEADER, NOT_WRITABLE, UNDER_REPLICATED)
                 .map(key -> summary("partition", key, partitions, "error")),
             Stream.of(EMPTY, NO_CONSUMER_GROUP, NO_WRITE, UNBALANCED)
-                .map(key -> summary("topic", key, topics, "warning")))
+                .map(
+                    key -> {
+                      var row = summary("topic", key, topics, "warning");
+                      if (!topicsChecked) {
+                        row.put("count", "");
+                        row.put("state", "skipped");
+                      }
+                      return row;
+                    }))
         .collect(Collectors.toList());
   }
 
